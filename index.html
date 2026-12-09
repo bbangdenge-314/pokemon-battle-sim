@@ -7,7 +7,7 @@
 <title>포켓몬 배틀 시뮬레이터 · Pokémon Battle Simulator</title>
 <meta name="description" content="1~9세대 1,025마리 포켓몬이 2.5D 아레나를 뛰어다니며 실시간으로 난투하는 배틀 시뮬레이터. 최대 6마리 동시 출격, 회피·말풍선·캐스터 중계, 11개 아레나, 5가지 날씨.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23fff' stroke='%230b1020' stroke-width='8'/><path d='M4 50h92' stroke='%230b1020' stroke-width='10'/><circle cx='50' cy='50' r='15' fill='%23ef4444' stroke='%230b1020' stroke-width='6'/></svg>">
-<link rel="stylesheet" href="css/style.css?v=20261120c">
+<link rel="stylesheet" href="css/style.css?v=20261209a">
 </head>
 <body>
 <div id="app">
@@ -20,8 +20,8 @@
       <h1 class="hero-title">포켓몬 <span>배틀</span> 시뮬레이터</h1>
       <p class="hero-sub">포켓몬이 아레나를 뛰어다니며 기술을 주고받는 실시간 팀파이트.<br>캐스터의 중계와 함께 6마리의 한타가 펼쳐집니다.</p>
       <div class="hero-actions">
-        <button id="startBtn" class="btn btn-primary btn-xl">배틀 시작 <span class="arrow">→</span></button>
-        <button id="quickBtn" class="btn btn-ghost btn-xl">🎲 랜덤 배틀 바로 시작</button>
+        <button id="startBtn" class="btn btn-primary btn-xl" data-tts="배틀 시작">배틀 시작 <span class="arrow">→</span></button>
+        <button id="quickBtn" class="btn btn-ghost btn-xl" data-tts="랜덤 배틀 바로 시작">🎲 랜덤 배틀 바로 시작</button>
       </div>
       <div class="hero-feats">
         <div class="feat"><b>1,025</b><span>포켓몬</span></div>
@@ -30,22 +30,25 @@
         <div class="feat"><b>228</b><span>실제 기술 연출</span></div>
       </div>
     </div>
-    <div class="hero-scroll">Lv.50 · 실시간 아레나 · 캐스터 중계</div>
+    <div class="hero-scroll">Lv.50 · 실시간 아레나 · 캐스터 중계 · v5</div>
   </section>
 
   <!-- ================= 설정 ================= -->
   <section id="screenSetup" class="screen">
     <header class="setup-head">
-      <button class="brand" id="brandHome" aria-label="처음으로">
-        <span class="ball"></span><b>배틀 시뮬레이터</b>
+      <button class="brand" id="brandHome" aria-label="처음으로" data-tts="처음으로">
+        <span class="ball"></span><b>배틀 시뮬레이터</b><span class="ver-badge">v5</span>
       </button>
       <nav class="stepper" id="stepper">
-        <button class="step-btn active" data-step="0"><i>1</i><span>대결 방식</span></button>
-        <button class="step-btn" data-step="1"><i>2</i><span>장소</span></button>
-        <button class="step-btn" data-step="2"><i>3</i><span>날씨</span></button>
-        <button class="step-btn" data-step="3"><i>4</i><span>포켓몬</span></button>
-        <button class="step-btn" data-step="4"><i>5</i><span>프리뷰</span></button>
+        <button class="step-btn active" data-step="0" data-tts="대결 방식"><i>1</i><span>대결 방식</span></button>
+        <button class="step-btn" data-step="1" data-tts="장소"><i>2</i><span>장소</span></button>
+        <button class="step-btn" data-step="2" data-tts="날씨"><i>3</i><span>날씨</span></button>
+        <button class="step-btn" data-step="3" data-tts="포켓몬"><i>4</i><span>포켓몬</span></button>
+        <button class="step-btn" data-step="4" data-tts="프리뷰"><i>5</i><span>프리뷰</span></button>
       </nav>
+      <button class="tts-btn on" id="ttsBtn" aria-pressed="true" aria-label="한글 읽어주기 켜기/끄기" title="한글 읽어주기 끄기">
+        <span class="tts-ico">🔈</span><span class="tts-txt">한글 읽기</span>
+      </button>
       <button class="icon-btn" id="soundBtn" aria-label="소리 켜기/끄기" title="소리">🔊</button>
     </header>
 
@@ -115,8 +118,8 @@
         <div class="pick-toolbar">
           <div class="pick-count" id="pickCount">내 팀 0 / 1</div>
           <div class="pick-actions">
-            <button class="btn btn-ghost sm" id="randomBoth">🎲 랜덤 팀 채우기</button>
-            <button class="btn btn-ghost sm" id="clearBoth">전체 비우기</button>
+            <button class="btn btn-ghost sm" id="randomBoth" data-tts="랜덤 팀 채우기">🎲 랜덤 팀 채우기</button>
+            <button class="btn btn-ghost sm" id="clearBoth" data-tts="전체 비우기">전체 비우기</button>
           </div>
         </div>
         <div class="team-board">
@@ -162,7 +165,7 @@
             <div class="card-head"><h3>상성 · 승률 분석</h3></div>
             <div class="winrate" id="winRate"></div>
             <div class="type-analysis" id="typeAnalysis"></div>
-            <button class="btn btn-primary btn-lg" id="startBattle">전투 시작! <span class="arrow">⚔</span></button>
+            <button class="btn btn-primary btn-lg" id="startBattle" data-tts="전투 시작!">전투 시작! <span class="arrow">⚔</span></button>
             <p class="tiny">실시간 아레나 난투 · 배속 0.5x · 0.75x · 1x · 1.5x · 2x · 3x · 일시정지 지원</p>
           </div>
         </div>
@@ -170,7 +173,7 @@
     </main>
 
     <footer class="setup-foot">
-      <button class="btn btn-ghost" id="navPrev">← 이전</button>
+      <button class="btn btn-ghost" id="navPrev" data-tts="이전">← 이전</button>
       <div class="foot-hint" id="footHint"></div>
       <button class="btn btn-primary" id="navNext">다음 →</button>
     </footer>
@@ -204,12 +207,12 @@
           <div class="mode-chip" id="modeChip">1 : 1 난투</div>
           <div class="battle-tools">
             <div class="speed-group" id="speedGroup" role="group" aria-label="전투 속도">
-              <button data-speed="0.5" title="아주 천천히">0.5x</button>
-              <button data-speed="0.75" title="천천히">0.75x</button>
-              <button data-speed="1" class="on" title="기본">1x</button>
-              <button data-speed="1.5" title="빠르게">1.5x</button>
-              <button data-speed="2" title="매우 빠르게">2x</button>
-              <button data-speed="3" title="최고 속도">3x</button>
+              <button data-speed="0.5" title="아주 천천히" data-tts="0.5배속">0.5x</button>
+              <button data-speed="0.75" title="천천히" data-tts="0.75배속">0.75x</button>
+              <button data-speed="1" class="on" title="기본" data-tts="1배속">1x</button>
+              <button data-speed="1.5" title="빠르게" data-tts="1.5배속">1.5x</button>
+              <button data-speed="2" title="매우 빠르게" data-tts="2배속">2x</button>
+              <button data-speed="3" title="최고 속도" data-tts="3배속">3x</button>
             </div>
             <button class="tool-btn" id="pauseBtn" title="일시정지">⏸</button>
           </div>
@@ -232,8 +235,8 @@
           <div class="battle-log" id="battleLog"></div>
         </div>
         <div class="side-block battle-actions">
-          <button class="btn btn-ghost sm" id="battleSkip">결과 바로 보기 ⏭</button>
-          <button class="btn btn-ghost sm" id="battleQuit">설정으로 돌아가기</button>
+          <button class="btn btn-ghost sm" id="battleSkip" data-tts="결과 바로 보기">결과 바로 보기 ⏭</button>
+          <button class="btn btn-ghost sm" id="battleQuit" data-tts="설정으로 돌아가기">설정으로 돌아가기</button>
         </div>
       </aside>
     </div>
@@ -251,8 +254,8 @@
           <div class="result-log" id="resultLog"></div>
         </details>
         <div class="result-actions">
-          <button class="btn btn-primary" id="againBtn">다시 배틀</button>
-          <button class="btn btn-ghost" id="setupBtn">설정 바꾸기</button>
+          <button class="btn btn-primary" id="againBtn" data-tts="다시 배틀">다시 배틀</button>
+          <button class="btn btn-ghost" id="setupBtn" data-tts="설정 바꾸기">설정 바꾸기</button>
         </div>
       </div>
     </div>
@@ -266,7 +269,7 @@
           <span class="kicker">POKÉDEX</span>
           <h3 id="pickerTitle">포켓몬 선택</h3>
         </div>
-        <button class="icon-btn" id="pickerClose" aria-label="닫기">✕</button>
+        <button class="icon-btn" id="pickerClose" aria-label="닫기" data-tts="닫기">✕</button>
       </div>
       <div class="picker-controls">
         <div class="search-box">
@@ -285,6 +288,6 @@
   <div class="toast" id="toast"></div>
 </div>
 
-<script type="module" src="js/main.js?v=20261120c"></script>
+<script type="module" src="js/main.js?v=20261209a"></script>
 </body>
 </html>

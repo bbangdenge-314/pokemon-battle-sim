@@ -11,6 +11,7 @@ import { arenaWinRate, ArenaBattle } from './arena.js';
 window.__ARENA__ = { ArenaBattle };
 import { getArt, preloadArt, playCry, sfx, setSound, isSoundOn, unlockAudio } from './sprites.js';
 import { BattleUI } from './battle-ui.js';
+import { initTTS, initTTSDelegation, speak, isTTSEnabled, setTTSEnabled, cancelTTS } from './tts.js';
 import { weatherIcon, stageIcon } from './icons.js';
 
 const $ = (s) => document.querySelector(s);
@@ -89,6 +90,7 @@ function goStep(n) {
 function initMode() {
   $$('.mode-card').forEach((card) => {
     card.classList.toggle('on', Number(card.dataset.mode) === state.mode);
+    card.dataset.tts = `${card.dataset.mode} 대 ${card.dataset.mode} 배틀`;
     card.addEventListener('click', () => {
       state.mode = Number(card.dataset.mode);
       $$('.mode-card').forEach((c) => c.classList.toggle('on', c === card));
@@ -119,6 +121,7 @@ function buildStageGrid() {
     const btn = document.createElement('button');
     btn.className = 'stage-card' + (id === state.stage ? ' on' : '');
     btn.dataset.stage = id;
+    btn.dataset.tts = meta.name;
     btn.innerHTML = `<canvas></canvas><span class="sc-icon">${stageIcon(id)}</span>
       <div class="sc-label"><b>${meta.name}</b><span>${meta.sub}</span></div>`;
     btn.addEventListener('click', () => {
@@ -166,6 +169,7 @@ function buildWeatherGrid() {
     const btn = document.createElement('button');
     btn.className = 'weather-card' + (w.id === state.weather ? ' on' : '');
     btn.dataset.weather = w.id;
+    btn.dataset.tts = `${w.name} 날씨`;
     btn.innerHTML = `<div class="weather-icon">${weatherIcon(w.id)}</div>
       <div><h4>${w.name}</h4><p>${w.desc}</p><div class="weather-tips">${w.tips.map((t) => `<span>${t}</span>`).join('')}</div></div>`;
     btn.addEventListener('click', () => {
@@ -192,6 +196,7 @@ function ensureWeatherPreview() {
    STEP 4 — 팀 선택
    ========================================================================== */
 function bst(mon) { return mon.st.reduce((a, b) => a + b, 0); }
+function sideLabel(side) { return side === 'A' ? '내 팀' : '상대 팀'; }
 function renderTeams() {
   for (const side of ['A', 'B']) {
     const box = $('#team' + side);
@@ -214,13 +219,20 @@ function renderTeams() {
         getArt(mon.id).then((a) => { const img = btn.querySelector('img'); if (a.src) img.src = a.src; });
         btn.querySelector('.s-remove').addEventListener('click', (e) => {
           e.stopPropagation();
+          speak(`${mon.n} 뺐어요`);
           state.teams[side][i] = null;
           renderTeams(); updatePickHint(); sfx('click');
         });
-        btn.addEventListener('click', () => openPicker(side, i));
+        btn.addEventListener('click', () => {
+          speak(`${sideLabel(side)} ${i + 1}번째 포켓몬 바꾸기`);
+          openPicker(side, i);
+        });
       } else {
         btn.innerHTML = `<span class="plus">＋</span><span>${i + 1}번째 포켓몬 선택</span>`;
-        btn.addEventListener('click', () => openPicker(side, i));
+        btn.addEventListener('click', () => {
+          speak(`${sideLabel(side)} ${i + 1}번째 포켓몬 고르기`);
+          openPicker(side, i);
+        });
       }
       box.appendChild(btn);
     });
@@ -257,6 +269,9 @@ function fillRandomTeam(side) {
   renderTeams();
 }
 function initPickActions() {
+  const a = $('#randomA'), b = $('#randomB');
+  if (a) a.dataset.tts = '내 팀 랜덤 채우기';
+  if (b) b.dataset.tts = '상대 팀 랜덤 채우기';
   $('#randomA').addEventListener('click', () => { fillRandomTeam('A'); sfx('click'); });
   $('#randomB').addEventListener('click', () => { fillRandomTeam('B'); sfx('click'); });
   $('#randomBoth').addEventListener('click', () => { fillRandomTeam('A'); fillRandomTeam('B'); sfx('click'); toast('랜덤 팀을 채웠습니다!'); });
@@ -284,11 +299,13 @@ function initPicker() {
   g.innerHTML = '';
   const gAll = document.createElement('button');
   gAll.className = 'chip on'; gAll.textContent = '전체 세대';
+  gAll.dataset.tts = '전체 세대';
   gAll.addEventListener('click', () => { picker.gen = 0; [...g.children].forEach((c) => c.classList.toggle('on', c === gAll)); renderPickerGrid(); });
   g.appendChild(gAll);
   for (let i = 1; i <= 9; i++) {
     const c = document.createElement('button');
     c.className = 'chip'; c.textContent = `${i}세대`;
+    c.dataset.tts = `${i}세대`;
     c.addEventListener('click', () => { picker.gen = i; [...g.children].forEach((x) => x.classList.toggle('on', x === c)); renderPickerGrid(); });
     g.appendChild(c);
   }
@@ -296,6 +313,7 @@ function initPicker() {
   tc.innerHTML = '';
   const all = document.createElement('button');
   all.className = 'chip on'; all.textContent = '전체 타입';
+  all.dataset.tts = '전체 타입';
   all.addEventListener('click', () => { picker.type = ''; [...tc.children].forEach((c) => c.classList.toggle('on', c === all)); renderPickerGrid(); });
   tc.appendChild(all);
   TYPE_LIST.forEach((t) => {
@@ -303,6 +321,7 @@ function initPicker() {
     c.className = 'chip type';
     c.textContent = t;
     c.style.background = TYPE_COLORS[t];
+    c.dataset.tts = `${t} 타입`;
     c.addEventListener('click', () => {
       picker.type = picker.type === t ? '' : t;
       [...tc.children].forEach((x) => x.classList.toggle('on', picker.type ? x === c : x === all));
@@ -337,6 +356,8 @@ function closePicker() {
   picker.els.modal.setAttribute('aria-hidden', 'true');
 }
 function placePick(id) {
+  const picked = monById(id);
+  if (picked) speak(picked.n);
   state.teams[state.pick.side][state.pick.idx] = id;
   renderTeams();
   const used = new Set([...state.teams.A, ...state.teams.B].filter(Boolean));
@@ -427,7 +448,7 @@ function renderPreview() {
   });
 
   const tabs = $('#matchupTabs');
-  tabs.innerHTML = sumA.map((_, i) => `<button data-i="${i}" class="${state.matchup === i ? 'on' : ''}">${i + 1}번째</button>`).join('');
+  tabs.innerHTML = sumA.map((_, i) => `<button data-i="${i}" class="${state.matchup === i ? 'on' : ''}" data-tts="${i + 1}번째 포켓몬">${i + 1}번째</button>`).join('');
   tabs.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     state.matchup = Number(b.dataset.i);
@@ -635,9 +656,16 @@ function toast(msg) {
 
 function initSound() {
   const btn = $('#soundBtn');
-  const sync = () => { btn.textContent = isSoundOn() ? '🔊' : '🔇'; };
+  const sync = () => {
+    btn.textContent = isSoundOn() ? '🔊' : '🔇';
+    btn.title = isSoundOn() ? '소리 끄기' : '소리 켜기';
+  };
   sync();
-  btn.addEventListener('click', () => { setSound(!isSoundOn()); sync(); if (isSoundOn()) { unlockAudio(); sfx('click'); } });
+  btn.addEventListener('click', () => {
+    setSound(!isSoundOn()); sync();
+    if (isSoundOn()) { unlockAudio(); sfx('click'); speak('소리를 켰어요'); }
+    else speak('소리를 껐어요');
+  });
 }
 
 function initNav() {
@@ -648,7 +676,9 @@ function initNav() {
       const a = state.teams.A.filter(Boolean).length, b = state.teams.B.filter(Boolean).length;
       if (a !== state.mode || b !== state.mode) { toast('양 팀 포켓몬을 모두 선택해 주세요'); return; }
     }
+    const label = state.step === 3 ? '프리뷰 보기' : '다음';
     goStep(state.step + 1);
+    speak(label);
   });
   $$('.step-btn').forEach((b) => {
     b.addEventListener('click', () => {
@@ -681,6 +711,8 @@ function init() {
   booted = true;
   initHero();
   initSound();
+  initTTS();
+  initTTSDelegation();
   initMode();
   initNav();
   buildStageGrid();
@@ -702,6 +734,7 @@ window.PBS = {
   setTeams: (A, B) => { state.teams.A = A.slice(); state.teams.B = B.slice(); state.mode = A.length; renderTeams(); },
   battle: () => battleUI,
   start: startBattle,
+  tts: { speak, isOn: isTTSEnabled, set: setTTSEnabled, cancel: cancelTTS },
   bench: (mode = 3, runs = 20, weather = 'clear') => {
     const { ArenaBattle } = window.__ARENA__;
     const pool = DEX.filter((d) => d.st.reduce((a, b) => a + b, 0) >= 430);

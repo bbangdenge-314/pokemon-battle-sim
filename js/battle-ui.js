@@ -9,6 +9,7 @@ import { ArenaBattle, TUNE } from './arena.js';
 import { getArt, playCry, sfx } from './sprites.js';
 import { weatherIcon } from './icons.js';
 import { Commentator, CAST_TEAM } from './commentary.js';
+import { speak } from './tts.js';
 import {
   drawProjectile, drawCast, drawHitState, drawZoneDecor, emitCastParticles, drawParticle,
   impactBurst, emitLeaves, emitWater, emitSpark, emitEmber, emitFrost, emitDust,
@@ -99,6 +100,7 @@ export class BattleUI {
       this.paused = !this.paused;
       this.el.pauseBtn.textContent = this.paused ? '▶' : '⏸';
       this.el.pauseBtn.style.background = this.paused ? 'rgba(255,209,102,.35)' : '';
+      speak(this.paused ? '일시정지' : '계속');
     });
   }
 
