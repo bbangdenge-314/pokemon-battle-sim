@@ -7,7 +7,7 @@
 <title>포켓몬 배틀 시뮬레이터 · Pokémon Battle Simulator</title>
 <meta name="description" content="1~9세대 1,025마리 포켓몬이 2.5D 아레나를 뛰어다니며 실시간으로 난투하는 배틀 시뮬레이터. 최대 6마리 동시 출격, 회피·말풍선·캐스터 중계, 11개 아레나, 5가지 날씨.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23fff' stroke='%230b1020' stroke-width='8'/><path d='M4 50h92' stroke='%230b1020' stroke-width='10'/><circle cx='50' cy='50' r='15' fill='%23ef4444' stroke='%230b1020' stroke-width='6'/></svg>">
-<link rel="stylesheet" href="css/style.css?v=20261213b">
+<link rel="stylesheet" href="css/style.css?v=20261213c">
 </head>
 <body>
 <div id="app">
@@ -28,16 +28,17 @@
         <div class="feat"><b>11</b><span>아레나</span></div>
         <div class="feat"><b>6</b><span>동시 난투</span></div>
         <div class="feat"><b>228</b><span>실제 기술 연출</span></div>
+        <div class="feat"><b>컷인</b><span>특수 기술 연출</span></div>
       </div>
     </div>
-    <div class="hero-scroll">Lv.50 · 실시간 아레나 · 캐스터 중계 · v7</div>
+    <div class="hero-scroll">Lv.50 · 실시간 아레나 · 캐스터 중계 · v8</div>
   </section>
 
   <!-- ================= 설정 ================= -->
   <section id="screenSetup" class="screen">
     <header class="setup-head">
       <button class="brand" id="brandHome" aria-label="처음으로" data-tts="처음으로">
-        <span class="ball"></span><b>배틀 시뮬레이터</b><span class="ver-badge">v7</span>
+        <span class="ball"></span><b>배틀 시뮬레이터</b><span class="ver-badge">v8</span>
       </button>
       <nav class="stepper" id="stepper">
         <button class="step-btn active" data-step="0" data-tts="대결 방식"><i>1</i><span>대결 방식</span></button>
@@ -166,7 +167,7 @@
             <div class="winrate" id="winRate"></div>
             <div class="type-analysis" id="typeAnalysis"></div>
             <button class="btn btn-primary btn-lg" id="startBattle" data-tts="전투 시작!">전투 시작! <span class="arrow">⚔</span></button>
-            <p class="tiny">실시간 아레나 난투 · 배속 0.5x · 0.75x · 1x · 1.5x · 2x · 3x · 일시정지 지원</p>
+            <p class="tiny">일반 기술 3회로 특수 기술 게이지가 차면 다음 공격에 <b>시그니처·메가 기술 컷인</b>이 터집니다 · 배속 0.5x~3x</p>
           </div>
         </div>
       </section>
@@ -286,9 +287,29 @@
     </div>
   </div>
 
+  <!-- ================= 특수 기술 컷인 ================= -->
+  <div class="cutin" id="cutin" aria-hidden="true" role="presentation">
+    <div class="ci-bg"></div>
+    <div class="ci-rays"></div>
+    <div class="ci-lines"></div>
+    <div class="ci-stage">
+      <div class="ci-top">
+        <span class="ci-type" id="ciType">불꽃</span>
+        <span class="ci-badge mega" id="ciBadge">MEGA</span>
+      </div>
+      <div class="ci-art"><i class="ci-ring"></i><img id="ciImg" alt=""></div>
+      <div class="ci-names">
+        <div class="ci-mon" id="ciMon">리자몽</div>
+        <div class="ci-move" id="ciMove">메가 화룡점정</div>
+        <div class="ci-sub" id="ciSub">메가진화 컨셉 · 초필살기</div>
+      </div>
+    </div>
+    <div class="ci-bar"><i></i></div>
+  </div>
+
   <div class="toast" id="toast"></div>
 </div>
 
-<script type="module" src="js/main.js?v=20261213b"></script>
+<script type="module" src="js/main.js?v=20261213c"></script>
 </body>
 </html>

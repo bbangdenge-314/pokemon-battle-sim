@@ -162,6 +162,18 @@ const T = {
       (c) => `${c.name} 하나를 잡으려고 전원이 달라붙었습니다. 결국 그것이 정답이었습니다.`,
       (c) => `${c.rarityLabel}이라 해도 체력은 공평합니다. 집중 화력 앞에서는 예외가 없습니다.`
     ]
+  },
+  special: {
+    caster: [
+      (c) => `나왔습니다! ${c.name}의 초필살기, ${c.move}!`,
+      (c) => `특수 기술이다! ${c.name}, ${c.move}를 터뜨립니다!`,
+      (c) => `${c.name}의 ${c.move}! 전장이 잠시 멈췄습니다!`
+    ],
+    analyst: [
+      (c) => `일반 기술을 쌓아 만든 한 방입니다. 맞으면 체력 계산이 통째로 날아갑니다.`,
+      (c) => `${c.move}는 회피가 유일한 답입니다. 이걸 허용하면 그대로 경기가 끝납니다.`,
+      (c) => `이 한 방을 위해 3번의 기술을 아꼈습니다. 각이 완벽합니다.`
+    ]
   }
 };
 
@@ -236,6 +248,10 @@ export class Commentator {
         } else {
           this.line('faint', 4, { name: ev.name, killer: ev.killer, team: teamOf(ev.side) });
         }
+        break;
+      }
+      case 'special': {
+        this.line('special', 6, { name: ev.name, moveName: ev.specialName || ev.moveName });
         break;
       }
       case 'rarityIntro': {

@@ -7,9 +7,10 @@
    - 코어 엔진(engine.js)의 능력치·데미지 공식·타입 상성·날씨를 그대로 사용
    ========================================================================== */
 import {
-  Fighter, statsAt50, typeEff, calcDamage, MOVE_EFFECTS, WEATHERS, josa, moveById, effLabel, rarityOf
+  Fighter, statsAt50, typeEff, calcDamage, MOVE_EFFECTS, WEATHERS, josa, moveById, effLabel, rarityOf, TYPE_COLORS
 } from './engine.js';
 import { getFxSpec } from './fx.js';
+import { specialFor, SPECIAL_NEED } from './signature.js';
 
 /* 밸런스 튜닝 ------------------------------------------------------- */
 export const TUNE = {
@@ -95,6 +96,10 @@ export class ArenaBattle {
     this._maxTime = teamA.length === 1 ? 40 : teamA.length === 2 ? 44 : 46;
     this._suddenAt = teamA.length === 1 ? 22 : teamA.length === 2 ? 23 : 24;
     this._suddenPower = 1;
+    /* 특수 기술 전장 게이트 — 한 번 터지면 잠시 쉬어야 다음 컷인이 나온다 */
+    this._spGap = teamA.length === 1 ? 4.5 : teamA.length === 2 ? 5 : 5.5;
+    this.spGate = 1.6;
+    this.spTotal = 0;
     let s = (seed >>> 0) || 1;
     this.rng = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 
@@ -120,6 +125,11 @@ export class ArenaBattle {
       f.damageDealt = 0; f.kos = 0; f.healed = 0;
       f.rarity = rarityOf(f.dex);
       f.role = this._roleOf(f);
+      /* 특수 기술(시그니처/메가) 게이지 */
+      f.special = specialFor(f.dex);
+      f.spNeed = SPECIAL_NEED;
+      f.charge = 0;
+      f.spCount = 0;
       for (const mid of f.moves) f.cds[mid] = this.rng() * .8;
       return f;
     });
@@ -285,6 +295,11 @@ export class ArenaBattle {
     f.think -= t;
     if (f.think <= 0) {
       f.think = .1 + this.rng() * .16;
+      // 특수 기술: 게이지가 가득 차고 전장 게이트가 열렸으면 다음 공격 타이밍에 발동
+      if (f.charge >= f.spNeed && foe && this.time >= this.spGate) {
+        this._startSpecial(f, foe);
+        return;
+      }
       const pick = this._chooseMove(f, foe);
       if (pick) {
         const d = this.dist(f, foe);
@@ -427,6 +442,14 @@ export class ArenaBattle {
     f.usedCount = f.usedCount || {};
     f.usedCount[mid] = (f.usedCount[mid] || 0) + 1;
     this.castCount++;
+    /* 일반 기술을 쓰면 특수 기술 게이지가 참 (3회 = 만충) */
+    if (f.charge < f.spNeed) {
+      f.charge = Math.min(f.spNeed, (f.charge || 0) + 1);
+      this.events.push({ t: 'charge', side: f.side, idx: f.slot, charge: f.charge, need: f.spNeed, ready: f.charge >= f.spNeed });
+      if (f.charge >= f.spNeed) {
+        this.events.push({ t: 'spready', side: f.side, idx: f.slot, name: f.name, x: f.x, y: f.y });
+      }
+    }
     const spec = getFxSpec(mv);
     this.events.push({
       t: 'cast', side: f.side, idx: f.slot, name: f.name, moveId: mv.id, moveName: mv.n,
@@ -446,9 +469,71 @@ export class ArenaBattle {
     f.cds[mid] = cdBase * Math.pow(140 / Math.max(45, spear), .55) * (0.9 + this.rng() * .2);
   }
 
+  /* ---------------- 특수 기술 ---------------- */
+  /* 게이지 만총 후 다음 공격 타이밍: 시전만 준비하고 연출(컷인)은 UI가 담당 */
+  _startSpecial(f, foe) {
+    const sp = f.special;
+    f.charge = 0;
+    f.spCount = (f.spCount || 0) + 1;
+    f.spNeed = Math.min(8, SPECIAL_NEED + f.spCount);
+    this.spGate = this.time + this._spGap;
+    this.spTotal++;
+    f.vx = 0; f.vy = 0;
+    if (foe) f.face = foe.x >= f.x ? 1 : -1;
+    f.cast = {
+      special: true, sp, foe, t: 0, dur: .62,
+      tx: foe ? foe.x : f.x, ty: foe ? foe.y : f.y
+    };
+    f.casts++;
+    this.castCount++;
+    this.events.push({
+      t: 'special', side: f.side, idx: f.slot, id: f.dex.id, name: f.name,
+      specialName: sp.name, type: sp.type, color: TYPE_COLORS[sp.type] || '#ffffff',
+      second: '#ffffff', mega: sp.mega, megaName: sp.megaName, kind: sp.kind,
+      charge: 0, need: f.spNeed, castDur: .62,
+      x: f.x, y: f.y, tx: foe ? foe.x : f.x, ty: foe ? foe.y : f.y,
+      rarity: f.rarity || null
+    });
+    this.events.push({ t: 'charge', side: f.side, idx: f.slot, charge: 0, need: f.spNeed, ready: false });
+    this._log(`${f.name}의 ${sp.name}!`, 'special');
+  }
+
+  /* 특수 기술 발동 — 컷인 직후 전장에 작렬 */
+  _castSpecial(f, cast) {
+    const sp = cast.sp;
+    const foes = f.side === 'A' ? this.aliveB : this.aliveA;
+    if (!foes.length) return;
+    const main = (cast.foe && cast.foe.alive) ? cast.foe : this._nearestFoe(f);
+    const mv = {
+      id: sp.id, n: sp.name, t: sp.type, c: sp.phys ? '물리' : '특수',
+      p: 120, a: 100, pr: 0, en: 'special'
+    };
+    const tx = main ? main.x : f.x, ty = main ? main.y : f.y;
+    f.lungeT = .34;
+    this.events.push({
+      t: 'fx', fx: 'ultra', kind: sp.kind, color: TYPE_COLORS[sp.type] || '#ffffff',
+      second: '#ffffff', type: sp.type, x: f.x, y: f.y, tx, ty,
+      big: true, dur: 1.55, name: sp.name, side: f.side, idx: f.slot
+    });
+    this.events.push({ t: 'shake', power: 10 });
+    const ef = sp.fx || {};
+    for (const o of foes) {
+      if (!o.alive) continue;
+      const isMain = o === main;
+      const eff = typeEff(sp.type, o.types);
+      if (eff === 0 && !isMain) continue;
+      this._strike(f, o, mv, ef, { mul: isMain ? sp.mul : sp.mul * .55, special: true, pierce: true });
+    }
+    if (sp.fx && sp.fx.drain) this._heal(f, Math.ceil(f.maxHp * .12), '흡수');
+    const ro = josa(sp.name, '으로/로').slice(sp.name.length);
+    this._log(`${josa(f.name, '은/는')} ${sp.name}${ro} 전장을 강타했다!`, 'special');
+    f.think = .7 + this.rng() * .4;
+  }
+
   _resolveCast(f, cast) {
     const { mv, prof, foe } = cast;
     f.cast = null;
+    if (cast.special) { this._castSpecial(f, cast); return; }
     const spec = getFxSpec(mv);
     const target = (foe && foe.alive) ? foe : this._nearestFoe(f);
     if (mv.c === '변화') { this._statusMove(f, target, mv); f.think = .3; return; }
@@ -588,7 +673,7 @@ export class ArenaBattle {
 
   _strike(att, def, mv, ef, opts = {}) {
     if (!att || !def || !def.alive) return;
-    if (def.protectT > 0) {
+    if (def.protectT > 0 && !opts.pierce) {
       this.events.push({ t: 'miss', side: def.side, idx: def.slot, moveName: mv.n, x: def.x, y: def.y, reason: 'protect' });
       return;
     }
@@ -598,6 +683,7 @@ export class ArenaBattle {
       return;
     }
     const dmg = Math.max(1, Math.round(r.dmg * TUNE.dmgMul * this._suddenPower * (opts.mul || 1)));
+    if (!Number.isFinite(dmg)) return;
     const before = def.hp;
     def.hp = Math.max(0, def.hp - dmg);
     const dealt = Math.round(before - def.hp);
@@ -610,7 +696,7 @@ export class ArenaBattle {
       t: 'hit', aSide: att.side, aIdx: att.slot, side: def.side, idx: def.slot,
       amount: dealt, hp: def.hp, maxHp: def.maxHp, eff: r.eff, crit: r.crit,
       moveId: mv.id, moveName: mv.n, type: mv.t, x: def.x, y: def.y,
-      phys: mv.c === '물리'
+      phys: mv.c === '물리', special: !!opts.special
     });
     this._log(`${josa(att.name, '은/는')} ${mv.n}! ${def.name}에게 ${dealt} 피해${r.crit ? ' (급소)' : r.eff >= 2 ? ' (효과 굉장)' : ''}`, 'dmg');
 
@@ -866,7 +952,7 @@ export class ArenaBattle {
       id: f.dex.id, name: f.name, dmg: Math.round(f.damageDealt || 0), kos: f.kos || 0,
       dodges: f.dodges || 0, casts: f.casts || 0, hits: f.hits || 0,
       healed: Math.round(f.healed || 0), hp: Math.max(0, Math.round(f.hp)), maxHp: f.maxHp,
-      survived: f.alive, side: f.side
+      survived: f.alive, side: f.side, sp: f.spCount || 0, spName: f.special ? f.special.name : ''
     }));
     const all = [...stats(this.A), ...stats(this.B)];
     const mvp = all.slice().sort((a, b) => (b.dmg + b.kos * 170 + b.dodges * 35 + b.healed * .4) - (a.dmg + a.kos * 170 + a.dodges * 35 + a.healed * .4))[0];

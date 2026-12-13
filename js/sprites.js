@@ -138,6 +138,26 @@ export function sfx(kind, power = 1) {
     case 'faint': boom(360, 0.6, 'triangle', 0.3, -300); break;
     case 'heal': [523, 659, 784].forEach((f, i) => { setTimeout(() => boom(f, 0.18, 'sine', 0.14), i * 90); }); break;
     case 'whoosh': hiss(0.22, 0.12, 1800); break;
+    /* 특수 기술 컷인: 상승하는 긴장감 */
+    case 'riser': {
+      const o = a.createOscillator(); const g = a.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(110, t);
+      o.frequency.exponentialRampToValueAtTime(880, t + 0.85);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.16, t + 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.02);
+      hiss(0.9, 0.1, 2200);
+      break;
+    }
+    /* 특수 기술 작렬 */
+    case 'ultra': {
+      boom(72, 0.95, 'sawtooth', 0.5, -30);
+      boom(180, 0.5, 'square', 0.22, -120);
+      hiss(0.7, 0.32, 900);
+      break;
+    }
     case 'click': boom(880, 0.05, 'square', 0.08); break;
     case 'win': [523, 659, 784, 1047].forEach((f, i) => { setTimeout(() => boom(f, 0.3, 'triangle', 0.16), i * 130); }); break;
     case 'lose': [392, 330, 262].forEach((f, i) => { setTimeout(() => boom(f, 0.34, 'sine', 0.16), i * 160); }); break;

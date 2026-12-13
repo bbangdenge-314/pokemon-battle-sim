@@ -10,6 +10,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 const lerp = (a, b, t) => a + (b - a) * t;
 
+import { drawAnimeLayer } from './fx-anime.js';
+
 export function hexA(hex, a) {
   if (!hex || hex[0] !== '#') return `rgba(255,255,255,${a})`;
   let h = hex.slice(1);
@@ -538,7 +540,7 @@ function drawShape(ctx, shape, x, y, ang, r, col, sec, t, ghost) {
 /* ============================================================================
    시전 연출 (빔·스트림·낙뢰·폭발·장판 등)
    ========================================================================== */
-export function drawCast(ctx, fx, k, cam) {
+export function drawCast(ctx, fx, k, cam, opts = {}) {
   const u = cam.unit;
   const a = cam.project(fx.x, fx.y, cam.W, cam.H);
   const b = fx.tx !== undefined ? cam.project(fx.tx, fx.ty, cam.W, cam.H) : a;
@@ -610,6 +612,8 @@ export function drawCast(ctx, fx, k, cam) {
     }
     default: break;
   }
+  // 타입별 애니메이션 레이어 (v8): 충격 링·불티 소용돌이·감전 아크·잎날 등
+  if (opts.anime !== false) drawAnimeLayer(ctx, fx, k, cam);
   ctx.restore();
 }
 

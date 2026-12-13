@@ -9,7 +9,9 @@ import { ArenaBattle, TUNE } from './arena.js';
 import { getArt, playCry, sfx } from './sprites.js';
 import { weatherIcon } from './icons.js';
 import { Commentator, CAST_TEAM } from './commentary.js';
-import { speak } from './tts.js';
+import { speak, cancelTTS } from './tts.js';
+import { Cutin } from './cutin.js';
+import { drawUltra } from './fx-anime.js';
 import {
   drawProjectile, drawCast, drawHitState, drawZoneDecor, emitCastParticles, drawParticle,
   impactBurst, emitLeaves, emitWater, emitSpark, emitEmber, emitFrost, emitDust,
@@ -68,6 +70,13 @@ export class BattleUI {
     this._clusterT = 0;
     this._alivePre = { A: 0, B: 0 };
     this.auraOn = true;   // 전설·환상 오라 (성능 A/B 측정용 토글)
+    this.animeOn = true;  // v8 타입별 추가 연출 (성능 A/B 측정용 토글)
+    /* v8: 특수 기술 컷인 */
+    this.cut = new Cutin(document.getElementById('cutin'));
+    this.cutQueue = [];
+    this.cutGap = 0;
+    this.flash = null;
+    this.specialCount = 0;
 
     this.el = {
       wrap: $('#stageWrap'), scene: $('#sceneCanvas'), arena: $('#arenaCanvas'),
@@ -125,6 +134,12 @@ export class BattleUI {
     this.paused = false; this.running = true;
     this.parts = []; this.fxList = []; this.texts = []; this._endT = 0;
     this.el.pauseBtn.textContent = '⏸'; this.el.pauseBtn.style.background = '';
+    if (this.cut) this.cut.hide();
+    this.cutQueue = [];
+    this.cutGap = 0;
+    this.flash = null;
+    this.specialCount = 0;
+    try { cancelTTS(); } catch (e) { /* ignore */ }
     this.el.log.innerHTML = ''; this._logCount = 0;
     this.el.logCount.textContent = '';
     this.el.banner.className = 'banner'; this.el.banner.textContent = '';
@@ -172,15 +187,30 @@ export class BattleUI {
   _renderTeamHud(side, team) {
     const box = side === 'A' ? this.el.hudA : this.el.hudB;
     box.innerHTML = '';
-    team.forEach((id) => {
+    team.forEach((id, i) => {
       const mon = monById(id);
       const r = rarityOf(mon);
       const row = document.createElement('div');
       row.className = 'th-row' + (r ? ` rarity-${r}` : '');
       row.dataset.id = id;
-      row.innerHTML = `${r ? `<span class="th-badge ${r}">${RARITY_LABEL[r]}</span>` : ''}<span class="th-name">${mon.n}</span><span class="th-track"><i style="width:100%"></i></span><span class="th-status"></span>`;
+      row.dataset.idx = i;
+      row.innerHTML = `${r ? `<span class="th-badge ${r}">${RARITY_LABEL[r]}</span>` : ''}<span class="th-name">${mon.n}</span><span class="th-track"><i style="width:100%"></i></span><span class="th-sp" title="특수 기술 게이지"><i></i><i></i><i></i></span><span class="th-status"></span>`;
       box.appendChild(row);
     });
+  }
+
+  /* 특수 기술 게이지 핍(need칸) 칠하기 */
+  _paintGauge(row, charge = 0, need = 3) {
+    const sp = row.querySelector('.th-sp');
+    if (!sp) return;
+    if (sp.children.length !== need) sp.innerHTML = '<i></i>'.repeat(need);
+    const c = Math.max(0, Math.min(need, charge | 0));
+    [...sp.children].forEach((p, i) => {
+      p.classList.toggle('on', i < c);
+      p.classList.toggle('ready', c >= need);
+    });
+    row.classList.toggle('sp-ready', c >= need);
+    sp.title = c >= need ? '특수 기술 준비 완료!' : `특수 기술 게이지 ${c}/${need}`;
   }
 
   /* ---------------- 시작 ---------------- */
@@ -220,12 +250,30 @@ export class BattleUI {
     if (!this.running) return;
     const raw = clamp((ts - (this._last || ts)) / 1000, 0, .06);
     this._last = ts;
+    // --- 컷인 연출 중: 아레나 시간·이동·다른 공격 모두 정지 (배속 무관 실시간) ---
+    if (this.cut && this.cut.active) {
+      const done = this.cut.tick(raw);
+      this._draw(raw, 0);
+      this._syncHud(raw);
+      if (done) this._afterCutin();
+      this._raf = requestAnimationFrame(this._loop);
+      return;
+    }
+    // 컷인 사이 짧은 숨고르기 (연속 발동이 붙어 보이지 않게)
+    if (this.cutGap > 0) {
+      this.cutGap -= raw;
+      if (this.cutGap <= 0 && this.cutQueue.length) this._startCutin(this.cutQueue.shift());
+      this._draw(raw, 0);
+      this._syncHud(raw);
+      this._raf = requestAnimationFrame(this._loop);
+      return;
+    }
     const scale = this.speed * SPEED_BASE;
     const sdt = this.paused ? 0 : raw * scale;
     if (!this.paused) {
       let left = raw * scale;
       let steps = 0;
-      while (left > 0 && steps < 10) {
+      while (left > 0 && steps < 10 && !(this.cut && this.cut.active)) {
         const s = Math.min(left, 1 / 60);
         this.battle.step(s);
         this._drain();
@@ -233,7 +281,7 @@ export class BattleUI {
       }
       this.sceneT += sdt * 1000;
       this.scene.tick(sdt * 1000);
-      this._tickCommentary(sdt);
+      if (!(this.cut && this.cut.active)) this._tickCommentary(sdt);
       if (this.battle.finished) {
         this._endT += raw;
         if (this._endT > 1.3) { this._showResult(); return; }
@@ -242,6 +290,29 @@ export class BattleUI {
     this._draw(raw, sdt);
     this._syncHud(raw);
     this._raf = requestAnimationFrame(this._loop);
+  }
+
+  /* 컷인 종료 → 대기 중인 특수 기술이 있으면 짧은 간격 뒤 이어서, 없으면 전투 재개 */
+  _afterCutin() {
+    this._flash(this._cutColor || '#ffffff', .2);
+    if (this.cutQueue.length) this.cutGap = .28;
+  }
+
+  _queueCutin(ev) {
+    if (this.cut && this.cut.active) { this.cutQueue.push(ev); return; }
+    this._startCutin(ev);
+  }
+
+  _startCutin(ev) {
+    this.specialCount++;
+    this._cutColor = ev.color;
+    this._banner(`${ev.specialName}!`, 'special');
+    this._sfx('ultra', .1, 1);
+    this.cut.show(ev, this.speed);
+  }
+
+  _flash(color, alpha = .2) {
+    this.flash = { t: 0, dur: .22, color: color || '#ffffff', alpha };
   }
 
   _tickCommentary(dt) {
@@ -300,10 +371,10 @@ export class BattleUI {
           this._text(ev.x, ev.y, `-${ev.amount}`, ev.recoil ? '#ffcf70' : '#c8a2ff', 13);
           break;
         }
-        const color = ev.crit ? '#ffe066' : ev.eff >= 2 ? '#ff9a5c' : ev.eff < 1 ? '#9fb4d8' : '#ffffff';
-        this._text(ev.x, ev.y, `-${ev.amount}`, color, ev.crit ? 24 : ev.eff >= 2 ? 21 : 18);
-        const strong = ev.crit || ev.eff >= 2;
-        this._burst(ev.x, ev.y, ev.type, strong ? 16 : 9, strong);
+        const color = ev.special ? '#fff2a8' : ev.crit ? '#ffe066' : ev.eff >= 2 ? '#ff9a5c' : ev.eff < 1 ? '#9fb4d8' : '#ffffff';
+        this._text(ev.x, ev.y, `-${ev.amount}`, color, ev.special ? 30 : ev.crit ? 24 : ev.eff >= 2 ? 21 : 18);
+        const strong = ev.crit || ev.eff >= 2 || ev.special;
+        this._burst(ev.x, ev.y, ev.type, ev.special ? 30 : strong ? 16 : 9, strong);
         // 피겨 몸에 붙는 타입별 피격 상태 연출 (감전·화상·빙결 등)
         const df = (ev.side === 'A' ? this.battle.A : this.battle.B)[ev.idx];
         if (df) {
@@ -313,9 +384,33 @@ export class BattleUI {
           };
           df.zapT = (df.zapT || 0) + 1;
         }
-        if (ev.crit || ev.eff >= 2) { this._shake(ev.crit ? 6 : 3.5); this._hitstop(ev.crit); }
-        this._sfx(ev.crit ? 'crit' : ev.eff >= 2 ? 'super' : 'hit', .05, ev.crit ? 1.2 : .8);
+        if (ev.special) {
+          this._shake(9); this._hitstop(true); this._flash(TYPE_COLORS[ev.type] || '#fff', .26);
+          this._ring(ev.x, ev.y, TYPE_COLORS[ev.type] || '#fff');
+        } else if (ev.crit || ev.eff >= 2) { this._shake(ev.crit ? 6 : 3.5); this._hitstop(ev.crit); }
+        this._sfx(ev.special ? 'ultra' : ev.crit ? 'crit' : ev.eff >= 2 ? 'super' : 'hit', .05, ev.special ? 1.3 : ev.crit ? 1.2 : .8);
         this.comm.on({ ...ev, attName: nameOf(ev.aSide, ev.aIdx), defName: nameOf(ev.side, ev.idx) });
+        break;
+      }
+      case 'special': {
+        const f = (ev.side === 'A' ? this.battle.A : this.battle.B)[ev.idx];
+        if (f) f.bubble = null;
+        this.comm.on({ ...ev, att: ev.name, moveName: ev.specialName });
+        this._queueCutin(ev);
+        break;
+      }
+      case 'shake': {
+        this._shake(ev.power || 6);
+        break;
+      }
+      case 'spready': {
+        this._text(ev.x || .5, ev.y || .5, '특수 기술 준비!', '#ffe066', 16);
+        break;
+      }
+      case 'charge': {
+        const box = ev.side === 'A' ? this.el.hudA : this.el.hudB;
+        const row = box && box.children[ev.idx];
+        if (row) this._paintGauge(row, ev.charge, ev.need);
         break;
       }
       case 'dodge': {
@@ -404,7 +499,7 @@ export class BattleUI {
     const durMap = {
       stream: ev.big ? .72 : .6, beam: .46, bolt: .5, wave: .55, burst: .55,
       pillar: .6, shadow: .55, cage: .6, drain: .5, bite: .34, slash: .34, rush: .34,
-      zone: ev.dur, zonehit: .4, ring: .45, muzzle: .3, impact: .3, buff: .7, shield: .5, status: .6
+      zone: ev.dur, zonehit: .4, ring: .45, muzzle: .3, impact: .3, buff: .7, shield: .5, status: .6, ultra: 1.55
     };
     const dur = durMap[ev.fx] !== undefined ? durMap[ev.fx] : .34;
     this.fxList.push({ ...ev, t: 0, dur, seed: rnd(10) });
@@ -429,6 +524,14 @@ export class BattleUI {
           });
         }
         break;
+      case 'ultra': {
+        // 특수 기술 작렬: 타입 파편 + 이중 충격 링
+        impactBurst(this.parts, p.x, p.y - 18, type, ev.color, true, 1.6);
+        impactBurst(this.parts, p.x, p.y - 18, type, ev.color, true, 1.0);
+        this._ring(ev.x, ev.y, ev.color || '#fff');
+        this._shake(6);
+        break;
+      }
       case 'zonehit':
         impactBurst(this.parts, p.x, p.y, type, ev.color, true, 1.15);
         this._shake(3);
@@ -724,11 +827,36 @@ export class BattleUI {
       roundRect(ctx, bx - 1, by, bw + 2, 6, 3); ctx.stroke();
       // 시전 게이지
       if (f.cast) {
-        const cp = clamp(f.cast.t / f.cast.dur, 0, 1);
+        const cp = f.cast.t / f.cast.dur;
         ctx.fillStyle = 'rgba(0,0,0,.55)';
         roundRect(ctx, bx, by + 8, bw, 2.4, 1.2); ctx.fill();
         ctx.fillStyle = hexA(f.bubble?.color || '#ffe066', .9);
         roundRect(ctx, bx, by + 8, bw * cp, 2.4, 1.2); ctx.fill();
+      }
+      // 특수 기술 게이지 핍 (HP 바 아래쪽 — 모바일에서도 보이게 캔버스에 그림)
+      const need = f.spNeed || 3;
+      const ch = Math.max(0, Math.min(need, f.charge || 0));
+      const pw = Math.max(4, bw / (need * 2.1));
+      const gap = Math.max(1.5, pw * .45);
+      const totalW = need * pw + (need - 1) * gap;
+      const sx = p.x - totalW / 2;
+      const sy = by + 10.5;
+      ctx.fillStyle = 'rgba(6,10,20,.7)';
+      roundRect(ctx, sx - 2, sy - 1.4, totalW + 4, 4.4, 2.2); ctx.fill();
+      for (let i = 0; i < need; i++) {
+        const ready = ch >= need;
+        const on = i < ch;
+        const gx = sx + i * (pw + gap);
+        ctx.fillStyle = ready ? 'rgba(255,214,102,' + (0.9 + Math.sin(this.sceneT * .012 + f.phase) * .1) + ')'
+          : on ? hexA(f.side === 'A' ? '#7fc4ff' : '#ffb0bc', .95)
+            : 'rgba(255,255,255,.16)';
+        roundRect(ctx, gx, sy, pw, 2.6, 1.3); ctx.fill();
+      }
+      if (ch >= need) {
+        ctx.font = `900 ${Math.max(7, fs * .72)}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(255,226,140,.95)';
+        ctx.fillText('READY', sx + totalW + 4, sy + 2.6);
       }
     }
   }
@@ -884,7 +1012,8 @@ export class BattleUI {
       if (k >= 1) continue;
       // 시전 중 파티클 (물줄기·화염·결정 등)
       emitCastParticles(this.parts, fx, k, cam);
-      drawCast(ctx, fx, k, cam);
+      if (fx.fx === 'ultra') drawUltra(ctx, fx, k, cam);
+      else drawCast(ctx, fx, k, cam, { anime: this.animeOn });
       keep.push(fx);
     }
     this.fxList = keep;
@@ -936,6 +1065,19 @@ export class BattleUI {
   }
 
   _drawFront(ctx, W, H, t, dt) {
+    // 특수 기술 섬광 (화면 전체)
+    if (this.flash) {
+      this.flash.t += dt;
+      const k = clamp(this.flash.t / this.flash.dur, 0, 1);
+      if (k >= 1) this.flash = null;
+      else {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = hexA(this.flash.color, this.flash.alpha * (1 - k));
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    }
     // 하단 비네트 + 대기 안개
     const g = ctx.createLinearGradient(0, H * .86, 0, H);
     g.addColorStop(0, 'rgba(4,7,16,0)');
@@ -983,6 +1125,7 @@ export class BattleUI {
         bar.style.width = (pct * 100) + '%';
         bar.className = pct <= .22 ? 'low' : pct <= .5 ? 'mid' : '';
         row.classList.toggle('dead', !f.alive);
+        this._paintGauge(row, f.charge || 0, f.spNeed || 3);
         const st = row.querySelector('.th-status');
         st.textContent = f.status ? ({ brn: '화', par: '마', psn: '독', slp: '잠', frz: '얼' }[f.status] || '') : '';
       }
@@ -1035,6 +1178,8 @@ export class BattleUI {
 
   /* ---------------- 종료 ---------------- */
   finish() {
+    if (this.cut) this.cut.hide();
+    this.cutQueue = [];
     if (this.battle && !this.battle.finished) {
       this.battle._finishByTime();
       this.endData = this.battle.result;
@@ -1113,6 +1258,18 @@ export class BattleUI {
       simScale: +(this.speed * SPEED_BASE).toFixed(3),
       hitFx: b ? b.all.filter((f) => f.hitFx).map((f) => f.hitFx.type) : [],
       rarity: b ? b.all.map((f) => ({ n: f.name, r: f.rarity })) : null,
+      specials: b ? b.all.map((f) => ({
+        n: f.name, side: f.side, id: f.dex.id, charge: f.charge || 0, need: f.spNeed || 3,
+        name: f.special ? f.special.name : '', kind: f.special ? f.special.kind : '',
+        mega: !!(f.special && f.special.mega), used: f.spCount || 0, alive: f.alive
+      })) : null,
+      cutin: {
+        active: !!(this.cut && this.cut.active), queued: this.cutQueue.length,
+        name: this.cut && this.cut.active && this.cut.ev ? this.cut.ev.name : '',
+        move: this.cut && this.cut.active && this.cut.ev ? this.cut.ev.specialName : '',
+        t: this.cut ? +this.cut.t.toFixed(2) : 0, dur: this.cut ? this.cut.dur : 0
+      },
+      specialCount: this.specialCount || 0, spGate: b ? +b.spGate.toFixed(2) : 0, spTotal: b ? b.spTotal : 0,
       rarityHud: {
         badges: document.querySelectorAll('#teamHudA .th-badge, #teamHudB .th-badge').length,
         roster: document.querySelectorAll('#rosterA .rm-badge, #rosterB .rm-badge').length
@@ -1127,6 +1284,9 @@ export class BattleUI {
   destroy() {
     this.running = false;
     this.paused = false;
+    if (this.cut) this.cut.hide();
+    this.cutQueue = [];
+    try { cancelTTS(); } catch (e) { /* ignore */ }
     if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; }
     if (this.scene) { this.scene.destroy(); this.scene = null; }
   }

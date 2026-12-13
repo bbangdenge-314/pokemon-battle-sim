@@ -1069,3 +1069,194 @@ p { margin: 0; }
   .slot.filled.rarity-legendary::before,
   .slot.filled.rarity-mythical::before { animation: none; opacity: .45; }
 }
+
+/* ============================================================================
+   v8 — 특수 기술 컷인 · 게이지
+   ========================================================================== */
+
+/* ---------------- 컷인 오버레이 ---------------- */
+.cutin {
+  position: fixed; inset: 0; z-index: 120; display: none; overflow: hidden;
+  --ci-col: #7fc4ff; --ci-sec: #ffffff; --ci-dur: 2s;
+  background: radial-gradient(circle at 50% 44%, #0b1226 0%, #05070f 62%, #010208 100%);
+  font-family: var(--font); color: #fff;
+  contain: strict;
+}
+.cutin.show { display: grid; place-items: center; animation: ciFadeIn .2s ease-out both; }
+.cutin[data-side="B"] { --ci-accent: #ff7f92; }
+.cutin[data-side="A"] { --ci-accent: #7fb6ff; }
+
+.ci-bg {
+  position: absolute; inset: -12%;
+  background: radial-gradient(closest-side, var(--ci-col), transparent 72%);
+  opacity: .55; filter: blur(26px);
+  animation: ciBgPulse 1.6s ease-in-out infinite alternate;
+}
+.ci-rays {
+  position: absolute; inset: -30%;
+  background: repeating-conic-gradient(from 0deg, var(--ci-col) 0deg 1.5deg, transparent 1.5deg 7.5deg);
+  opacity: .42; mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(closest-side, #000 6%, rgba(0,0,0,.65) 34%, transparent 70%);
+  mask-image: radial-gradient(closest-side, #000 6%, rgba(0,0,0,.65) 34%, transparent 70%);
+  animation: ciSpin 7s linear infinite;
+}
+.cutin::after {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: radial-gradient(closest-side, transparent 42%, rgba(2,3,10,.55) 78%, rgba(1,2,8,.92) 100%);
+}
+.ci-lines {
+  position: absolute; inset: -20%;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.10) 0 1px, transparent 1px 8px);
+  opacity: .28; transform: skewY(-7deg);
+  animation: ciSlide 1.1s linear infinite;
+}
+.ci-lines::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(closest-side, transparent 30%, rgba(2,3,10,.92) 78%);
+}
+
+.ci-stage {
+  position: relative; z-index: 5; width: min(94vw, 760px);
+  display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1.4vh, 14px);
+  padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.ci-top { display: flex; align-items: center; gap: 8px; animation: ciPop .34s cubic-bezier(.2,1.5,.4,1) both; }
+.ci-type {
+  font-size: clamp(10px, 2.6vw, 13px); font-weight: 900; color: #0b1020;
+  padding: 4px 12px; border-radius: 999px; letter-spacing: .02em;
+  box-shadow: 0 6px 18px -8px rgba(0,0,0,.9);
+}
+.ci-badge {
+  font-size: clamp(9px, 2.4vw, 12px); font-weight: 900; letter-spacing: .14em;
+  padding: 4px 11px; border-radius: 6px; color: #241300;
+  background: linear-gradient(135deg, #ffe9a8, #ffc93c);
+  box-shadow: 0 0 22px rgba(255,205,80,.5);
+}
+.ci-badge.mega {
+  color: #2a0a2e;
+  background: linear-gradient(120deg, #ffd6a8, #ff9ae0 35%, #a6c8ff 68%, #ffe9a8);
+  background-size: 220% 100%;
+  animation: ciMegaFlow 1.1s linear infinite;
+}
+.ci-badge.legendary { color: #3a2400; background: linear-gradient(135deg, #fff2c0, #ffc93c, #f0a53a); }
+.ci-badge.mythical { color: #1b0d33; background: linear-gradient(120deg, #cdb0ff, #ff7bd5, #5fe8ff); }
+
+.ci-art { position: relative; display: grid; place-items: center; width: clamp(170px, 36vh, 400px); aspect-ratio: 1 / .92; }
+.ci-art img {
+  position: relative; z-index: 2; max-width: 100%; max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 26px var(--ci-col)) drop-shadow(0 18px 26px rgba(0,0,0,.7));
+  animation: ciArtIn .48s cubic-bezier(.16,1.3,.4,1) both;
+}
+.ci-ring {
+  position: absolute; bottom: 4%; left: 50%; width: 128%; height: 34%;
+  transform: translateX(-50%) rotateX(72deg);
+  border: 2px solid var(--ci-col); border-radius: 50%;
+  box-shadow: 0 0 34px var(--ci-col), inset 0 0 26px var(--ci-col);
+  opacity: .75;
+  animation: ciRing .9s ease-out both;
+}
+.ci-art::before {
+  content: ""; position: absolute; inset: -18%;
+  background: conic-gradient(from 0deg, transparent 0deg, var(--ci-col) 24deg, transparent 58deg,
+    var(--ci-col) 118deg, transparent 152deg, var(--ci-col) 224deg, transparent 258deg, var(--ci-col) 318deg, transparent 356deg);
+  opacity: .34; filter: blur(7px); border-radius: 50%; mix-blend-mode: screen;
+  animation: ciSpin 5s linear infinite reverse;
+}
+.ci-art::after {
+  content: ""; position: absolute; inset: -6% -4%;
+  background: radial-gradient(closest-side, var(--ci-col), transparent 66%);
+  opacity: .3; filter: blur(16px);
+}
+
+.ci-names { display: flex; flex-direction: column; align-items: center; gap: clamp(1px, .6vh, 6px); }
+.ci-mon {
+  font-size: clamp(22px, 5vw, 44px); font-weight: 900; letter-spacing: -.03em;
+  color: #fff; text-shadow: 0 0 24px var(--ci-col), 0 4px 18px rgba(0,0,0,.8);
+  white-space: nowrap; max-width: 96vw;
+  animation: ciSlideIn .4s cubic-bezier(.2,1.2,.3,1) both;
+}
+.ci-move {
+  font-size: clamp(30px, 8.4vw, 76px); font-weight: 900; letter-spacing: -.045em; line-height: 1.04;
+  background: linear-gradient(180deg, #ffffff 18%, var(--ci-sec) 48%, var(--ci-col) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  white-space: nowrap; max-width: 96vw;
+  filter: drop-shadow(0 0 26px var(--ci-col)) drop-shadow(0 8px 18px rgba(0,0,0,.75));
+  animation: ciMoveIn .46s cubic-bezier(.16,1.5,.36,1) .04s both;
+}
+.ci-sub {
+  font-size: clamp(9px, 2.2vw, 12px); font-weight: 800; letter-spacing: .22em;
+  color: rgba(255,255,255,.6); text-transform: uppercase;
+  animation: ciPop .4s ease-out .18s both;
+}
+.ci-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+  background: rgba(255,255,255,.1); z-index: 6;
+}
+.ci-bar i {
+  display: block; height: 100%; width: 0;
+  background: linear-gradient(90deg, var(--ci-col), var(--ci-sec));
+  box-shadow: 0 0 16px var(--ci-col);
+}
+.cutin.show .ci-bar i { animation: ciBar var(--ci-dur) linear both; }
+
+@keyframes ciFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ciBgPulse { from { opacity: .24; transform: scale(1); } to { opacity: .42; transform: scale(1.06); } }
+@keyframes ciSpin { to { transform: rotate(360deg); } }
+@keyframes ciSlide { from { background-position: 0 0; } to { background-position: 0 32px; } }
+@keyframes ciPop { from { opacity: 0; transform: translateY(-8px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes ciArtIn {
+  0% { opacity: 0; transform: scale(.72) translateY(16px); filter: blur(6px) brightness(1.6); }
+  60% { opacity: 1; transform: scale(1.04); filter: blur(0) brightness(1.15); }
+  100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 26px var(--ci-col)) drop-shadow(0 18px 26px rgba(0,0,0,.7)); }
+}
+@keyframes ciRing { 0% { opacity: 0; transform: translateX(-50%) rotateX(72deg) scale(.4); } 100% { opacity: .75; transform: translateX(-50%) rotateX(72deg) scale(1); } }
+@keyframes ciSlideIn { 0% { opacity: 0; transform: translateX(-26px) skewX(-12deg); } 100% { opacity: 1; transform: none; } }
+@keyframes ciMoveIn {
+  0% { opacity: 0; transform: scale(1.7) translateY(-10px) skewX(-14deg); filter: blur(8px); }
+  55% { opacity: 1; transform: scale(.97) skewX(2deg); filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) skewX(0); }
+}
+@keyframes ciMegaFlow { to { background-position: 220% 0; } }
+@keyframes ciBar { from { width: 0; } to { width: 100%; } }
+
+/* 컷인 등장 시 뒤쪽 화면 어둡게 (전투는 정지) */
+.cutin.show ~ * { }
+
+@media (max-width: 760px) {
+  .ci-stage { width: 100vw; gap: 6px; padding: 10px 12px 16px; }
+  .ci-art { width: clamp(150px, 31vh, 290px); }
+  .ci-mon { font-size: clamp(20px, 6.4vw, 30px); }
+  .ci-move { font-size: clamp(27px, 9.6vw, 40px); line-height: 1.08; }
+  .ci-sub { letter-spacing: .16em; }
+  .ci-rays { opacity: .24; }
+}
+@media (max-height: 520px) {
+  .ci-art { width: clamp(120px, 30vh, 210px); }
+  .ci-mon { font-size: 20px; }
+  .ci-move { font-size: 26px; }
+  .ci-sub { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutin.show, .ci-art img, .ci-mon, .ci-move, .ci-badge.mega, .ci-rays, .ci-bg, .ci-lines { animation-duration: .25s !important; animation-iteration-count: 1 !important; }
+}
+
+/* ---------------- 특수 기술 게이지 (HUD) ---------------- */
+.th-sp { display: inline-flex; gap: 2px; align-items: center; }
+.th-sp i {
+  width: 4px; height: 4px; border-radius: 50%; display: block;
+  background: rgba(255,255,255,.2); transition: background .18s, box-shadow .18s, transform .18s;
+}
+.team-hud-b .th-sp { flex-direction: row-reverse; }
+.th-sp i.on { background: #7fc4ff; box-shadow: 0 0 6px rgba(127,196,255,.9); }
+.team-hud-b .th-sp i.on { background: #ffb0bc; box-shadow: 0 0 6px rgba(255,176,188,.9); }
+.th-sp i.on.ready { background: #ffd24a; box-shadow: 0 0 9px rgba(255,210,74,.95); transform: scale(1.15); }
+.th-row.sp-ready { border-color: rgba(255,210,74,.55); box-shadow: 0 0 14px -4px rgba(255,210,74,.7); }
+.th-row.sp-ready .th-name { color: #ffe9a8; }
+
+.banner.special {
+  color: #fff3c4; border-color: rgba(255,215,120,.7);
+  box-shadow: 0 0 60px rgba(255,205,90,.5);
+  letter-spacing: -.02em;
+}

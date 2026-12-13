@@ -233,6 +233,7 @@ function calcDamage(atk, def, move, opts = {}) {
   const rng = opts.rng || Math.random;
   const cat = move.c;                        // 물리 / 특수 / 변화
   if (cat === '변화') return { dmg: 0, eff: 1, crit: false };
+  const power = Number(move.p) || 0;
   const aKey = cat === '물리' ? 'atk' : 'spa';
   const dKey = cat === '물리' ? 'def' : 'spd';
   const crit = opts.crit ?? (rand(rng) < (MOVE_EFFECTS[move.en]?.critBoost ? 1 / 8 : 1 / 16));
@@ -250,7 +251,8 @@ function calcDamage(atk, def, move, opts = {}) {
   if (eff === 0) return { dmg: 0, eff, crit, immune: true };
 
   const L = 50;
-  let base = Math.floor(Math.floor(Math.floor((2 * L) / 5 + 2) * move.p * A / D) / 50) + 2;
+  let base = Math.floor(Math.floor(Math.floor((2 * L) / 5 + 2) * power * A / Math.max(1, D)) / 50) + 2;
+  if (!Number.isFinite(base)) base = 2;
   let mod = 1;
   // 날씨
   const w = opts.weather || 'clear';
@@ -266,8 +268,8 @@ function calcDamage(atk, def, move, opts = {}) {
   if (atk.status === 'brn' && cat === '물리') mod *= 0.9;
   const roll = 0.85 + rand(rng) * 0.15;
   let dmg = Math.floor(base * mod * roll);
-  if (eff > 1) dmg = Math.floor(dmg * 1.0);
-  return { dmg: Math.max(1, dmg), eff, crit };
+  if (!Number.isFinite(dmg) || dmg < 1) dmg = 1;
+  return { dmg, eff, crit };
 }
 
 /* ------------------------------------------------------------------ */

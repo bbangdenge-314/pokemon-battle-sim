@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>v8 애니메이션 연출 갤러리</title>
+<style>
+  html, body { margin: 0; background: #070a14; color: #eef2ff; font-family: system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 12px 16px 4px; }
+  p { margin: 0 16px 12px; font-size: 12px; color: #8b93ad; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 0 16px 16px; }
+  .cell { position: relative; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #16203a, #070a14); border: 1px solid rgba(255,255,255,.08); }
+  .cell canvas { display: block; width: 100%; height: auto; }
+  .cell b { position: absolute; left: 7px; top: 5px; font-size: 11px; font-weight: 800; color: #cfd8f2; text-shadow: 0 1px 4px #000; }
+  .ultra .cell b { color: #ffe9a8; }
+  .row-title { margin: 4px 16px 8px; font-size: 13px; font-weight: 900; color: #ffb87a; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<h1>v8 — 타입별 기술 연출 / 특수 기술 초필살기</h1>
+<p>실제 아레나 렌더러(drawCast + drawAnimeLayer · drawUltra)를 그대로 호출해 같은 시점(k)으로 그린 비교 시트.</p>
+<div class="row-title">일반 기술 · 18타입 (충격 순간)</div>
+<div class="grid" id="grid"></div>
+<div class="row-title">특수 기술 · 초필살기 (폭발 순간)</div>
+<div class="grid ultra" id="grid2"></div>
+<script type="module">
+import { drawCast } from '../js/fx-arena.js';
+import { drawUltra } from '../js/fx-anime.js';
+import { TYPE_COLORS } from '../js/engine.js';
+
+const TYPES = ['불꽃', '물', '전기', '풀', '에스퍼', '고스트', '드래곤', '격투', '바위', '땅',
+  '얼음', '페어리', '악', '강철', '벌레', '비행', '독', '노말'];
+
+const KIND_OF = {
+  불꽃: ['stream', 'flame'], 물: ['stream', 'water'], 전기: ['bolt', null], 풀: ['beam', 'leaf'],
+  얼음: ['beam', 'ice'], 에스퍼: ['wave', 'psychic'], 고스트: ['shadow', 'shadow'],
+  드래곤: ['burst', null], 격투: ['rush', null], 바위: ['drop', 'rock'], 땅: ['quake', 'rock'],
+  페어리: ['burst', null], 악: ['slash', null], 강철: ['beam', null], 벌레: ['volley', 'leaf'],
+  비행: ['wave', null], 독: ['burst', null], 노말: ['burst', null]
+};
+const ULTRA = {
+  fire: '불꽃', thunder: '전기', water: '물', grass: '풀', psy: '에스퍼',
+  shadow: '고스트', dragon: '드래곤', ice: '얼음', fairy: '페어리', burst: '노말'
+};
+
+function makeCanvas(parent, label) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const cv = document.createElement('canvas');
+  cv.width = 320; cv.height = 200;
+  const b = document.createElement('b');
+  b.textContent = label;
+  cell.appendChild(cv); cell.appendChild(b);
+  parent.appendChild(cell);
+  return cv;
+}
+
+let T = 0;
+const cams = [];
+
+function camFor(cv, W, H) {
+  const ctx = cv.getContext('2d');
+  return {
+    ctx, W, H, unit: 150, small: false, t: T,
+    project: (x, y, w, h) => ({ x: x * w, y: y * h, s: 0.9 })
+  };
+}
+
+const g1 = document.getElementById('grid');
+const g2 = document.getElementById('grid2');
+
+const casts = TYPES.map((type) => {
+  const cv = makeCanvas(g1, type);
+  const [fx, shape] = KIND_OF[type];
+  return { cv, type, fx, shape };
+});
+
+const ultras = Object.entries(ULTRA).map(([kind, type]) => {
+  const cv = makeCanvas(g2, `${type} · ${kind}`);
+  return { cv, kind, type };
+});
+
+function frame() {
+  T += 1 / 60;
+  const k = 0.42 + Math.sin(T * 1.1) * 0.08;
+  for (const c of casts) {
+    const ctx = c.cv.getContext('2d');
+    ctx.clearRect(0, 0, c.cv.width, c.cv.height);
+    // 바닥
+    ctx.fillStyle = 'rgba(255,255,255,.04)';
+    ctx.beginPath(); ctx.ellipse(c.cv.width * .5, c.cv.height * .8, 130, 26, 0, 0, Math.PI * 2); ctx.fill();
+    const cam = camFor(c.cv, c.cv.width, c.cv.height);
+    const col = TYPE_COLORS[c.type];
+    const spec = {
+      fx: c.fx, kind: c.fx, type: c.type, shape: c.shape, color: col, second: '#ffffff',
+      x: .16, y: .74, tx: .78, ty: .5, big: false
+    };
+    drawCast(ctx, spec, k, cam);
+  }
+  for (const u of ultras) {
+    const ctx = u.cv.getContext('2d');
+    ctx.clearRect(0, 0, u.cv.width, u.cv.height);
+    ctx.fillStyle = 'rgba(255,255,255,.04)';
+    ctx.beginPath(); ctx.ellipse(u.cv.width * .5, u.cv.height * .82, 130, 24, 0, 0, Math.PI * 2); ctx.fill();
+    const cam = camFor(u.cv, u.cv.width, u.cv.height);
+    const col = TYPE_COLORS[u.type];
+    drawUltra(ctx, {
+      fx: 'ultra', kind: u.kind, type: u.type, color: col, second: '#ffffff',
+      x: .2, y: .75, tx: .55, ty: .55, big: true, name: u.kind
+    }, 0.36 + Math.sin(T * 1.2) * 0.06, cam);
+  }
+  requestAnimationFrame(frame);
+}
+frame();
+window.__galleryReady = true;
+</script>
+</body>
+</html>
