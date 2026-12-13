@@ -49,6 +49,17 @@ export function statsAt50(base) {
   };
 }
 export function monById(id) { return DATA.dex.find((d) => d.id === id); }
+
+/* 전설 · 환상 분류 (PokeAPI pokemon_species.csv의 is_legendary / is_mythical) */
+export const RARITY_LABEL = { legendary: '전설', mythical: '환상' };
+export const RARITY_EN = { legendary: 'LEGENDARY', mythical: 'MYTHICAL' };
+export function rarityOf(mon) {
+  if (!mon) return null;
+  if (mon.my) return 'mythical';
+  if (mon.lg) return 'legendary';
+  return null;
+}
+export function rarityOfId(id) { return rarityOf(monById(id)); }
 export function moveById(id) { return DATA.moves[String(id)]; }
 
 const STAT_LABEL = { atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드', acc: '명중', eva: '회피' };

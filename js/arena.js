@@ -7,7 +7,7 @@
    - 코어 엔진(engine.js)의 능력치·데미지 공식·타입 상성·날씨를 그대로 사용
    ========================================================================== */
 import {
-  Fighter, statsAt50, typeEff, calcDamage, MOVE_EFFECTS, WEATHERS, josa, moveById, effLabel
+  Fighter, statsAt50, typeEff, calcDamage, MOVE_EFFECTS, WEATHERS, josa, moveById, effLabel, rarityOf
 } from './engine.js';
 import { getFxSpec } from './fx.js';
 
@@ -118,6 +118,7 @@ export class ArenaBattle {
       f.dodges = 0; f.casts = 0; f.hits = 0; f.hitFlash = 0; f.lungeT = 0;
       f.deadT = 0; f.after = []; f.stunT = 0; f.confusedT = 0; f.dotT = 0; f.wdot = 0;
       f.damageDealt = 0; f.kos = 0; f.healed = 0;
+      f.rarity = rarityOf(f.dex);
       f.role = this._roleOf(f);
       for (const mid of f.moves) f.cds[mid] = this.rng() * .8;
       return f;

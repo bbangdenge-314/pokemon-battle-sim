@@ -890,3 +890,182 @@ p { margin: 0; }
   .speed-group button { padding: 4px 5.5px; font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .cast-line { transition: none; } }
+
+/* ============================================================================
+   전설 · 환상 포켓몬 강조 (v7)
+   - 전설: 황금빛 골드 테두리 · 광택(shimmer) · ★ 전설 배지
+   - 환상: 보라·핑크·시안 오로라/홀로그램 테두리 · 글로우 · ✦ 환상 배지
+   - 피커 카드 / 팀 슬롯 / 프리뷰 카드 / 전투 HUD 에서 공통 사용
+   ========================================================================== */
+:root {
+  --leg-1: #fff3c4; --leg-2: #ffd76a; --leg-3: #f0a53a;
+  --my-1: #b98cff; --my-2: #ff7bd5; --my-3: #5fe8ff;
+}
+
+/* 배지 */
+.rarity-badge {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  font-size: 9.5px; font-weight: 900; line-height: 1.15; letter-spacing: .01em;
+  padding: 2px 6px; border-radius: 999px; white-space: nowrap;
+}
+.rarity-badge.legendary {
+  color: #3a2400;
+  background: linear-gradient(135deg, var(--leg-1), var(--leg-2) 48%, var(--leg-3));
+  box-shadow: 0 0 10px rgba(255, 215, 106, .55), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+.rarity-badge.mythical {
+  color: #1b0d33;
+  background: linear-gradient(135deg, #cdb0ff, var(--my-2) 52%, var(--my-3));
+  box-shadow: 0 0 10px rgba(185, 140, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .55);
+}
+.rarity-badge.sm { font-size: 8.5px; padding: 1px 5px; margin-right: 4px; }
+
+/* 팀 슬롯 — 전설 */
+.slot.filled.rarity-legendary {
+  overflow: hidden;
+  border: 1px solid rgba(255, 215, 106, .72);
+  background:
+    linear-gradient(120deg, rgba(255, 215, 106, .17), rgba(255, 215, 106, .04) 46%, rgba(255, 255, 255, .02)),
+    linear-gradient(150deg, rgba(30, 25, 12, .72), rgba(14, 17, 34, .9));
+  box-shadow: 0 0 0 1px rgba(255, 215, 106, .28), 0 14px 34px -18px rgba(255, 180, 60, .85), inset 0 0 22px rgba(255, 200, 80, .1);
+}
+.slot.filled.rarity-legendary .s-img img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)) drop-shadow(0 0 12px rgba(255, 205, 90, .65));
+}
+.slot.filled.rarity-legendary:hover { border-color: rgba(255, 234, 160, .95); }
+
+/* 팀 슬롯 — 환상 (오로라 그라디언트 보더) */
+.slot.filled.rarity-mythical {
+  overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(120deg, rgba(28, 18, 48, .92), rgba(12, 14, 32, .92)) padding-box,
+    linear-gradient(125deg, var(--my-1), var(--my-2) 42%, var(--my-3) 74%, var(--my-1)) border-box;
+  box-shadow: 0 0 0 1px rgba(185, 140, 255, .22), 0 14px 34px -18px rgba(170, 90, 255, .85), inset 0 0 22px rgba(150, 110, 255, .12);
+}
+.slot.filled.rarity-mythical .s-img img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)) drop-shadow(0 0 12px rgba(190, 140, 255, .8));
+}
+.slot.filled.rarity-mythical:hover { box-shadow: 0 0 0 2px rgba(255, 123, 213, .35), 0 16px 38px -18px rgba(170, 90, 255, .95); }
+
+/* 슬롯 광택(shimmer) — 소수 카드에만 적용. 얇은 빛줄기가 카드를 훑고 지나간다 */
+.slot.filled.rarity-legendary::before,
+.slot.filled.rarity-mythical::before {
+  content: ""; position: absolute; top: -70%; bottom: -70%; left: -60%; width: 26%;
+  transform: rotate(16deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .26) 50%, transparent);
+  animation: raritySheen 4.6s ease-in-out infinite;
+}
+.slot.filled.rarity-mythical::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 170, 240, .26) 38%, rgba(140, 240, 255, .24) 62%, transparent);
+  animation-duration: 5.6s;
+}
+@keyframes raritySheen {
+  0%, 34% { left: -60%; opacity: 0; }
+  40% { opacity: 1; }
+  78% { left: 128%; opacity: 1; }
+  84%, 100% { left: 128%; opacity: 0; }
+}
+
+/* 피커 카드 */
+.pick-card .pc-badge {
+  position: absolute; top: 4px; right: 4px; z-index: 1;
+  font-size: 8px; font-weight: 900; letter-spacing: -.01em;
+  padding: 2px 4px; border-radius: 6px; line-height: 1.1;
+}
+.pc-badge.legendary { color: #3a2400; background: linear-gradient(135deg, var(--leg-1), var(--leg-2) 55%, var(--leg-3)); box-shadow: 0 0 8px rgba(255, 215, 106, .6); }
+.pc-badge.mythical { color: #1b0d33; background: linear-gradient(135deg, #cdb0ff, var(--my-2) 55%, var(--my-3)); box-shadow: 0 0 8px rgba(185, 140, 255, .6); }
+
+.pick-card.rarity-legendary {
+  border-color: rgba(255, 215, 106, .5);
+  background:
+    linear-gradient(160deg, rgba(255, 215, 106, .16), rgba(255, 255, 255, .03) 62%),
+    rgba(255, 255, 255, .02);
+  box-shadow: inset 0 0 18px rgba(255, 200, 80, .12);
+}
+.pick-card.rarity-legendary img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)) drop-shadow(0 0 10px rgba(255, 205, 90, .55)); }
+.pick-card.rarity-legendary:hover {
+  background:
+    linear-gradient(160deg, rgba(255, 215, 106, .26), rgba(255, 255, 255, .05) 62%),
+    rgba(255, 255, 255, .03);
+  border-color: rgba(255, 234, 160, .95);
+  box-shadow: 0 0 0 1px rgba(255, 215, 106, .45), 0 12px 26px -12px rgba(255, 180, 50, .75);
+}
+.pick-card.rarity-mythical {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(160deg, rgba(38, 22, 62, .88), rgba(18, 14, 38, .9)) padding-box,
+    linear-gradient(140deg, var(--my-1), var(--my-2) 46%, var(--my-3) 82%) border-box;
+  box-shadow: inset 0 0 18px rgba(150, 110, 255, .14);
+}
+.pick-card.rarity-mythical img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)) drop-shadow(0 0 10px rgba(190, 140, 255, .7)); }
+.pick-card.rarity-mythical:hover {
+  background:
+    linear-gradient(160deg, rgba(48, 28, 78, .92), rgba(22, 16, 44, .92)) padding-box,
+    linear-gradient(140deg, #d6bcff, #ff9ce4 46%, #8ff4ff 82%) border-box;
+  box-shadow: 0 0 0 2px rgba(255, 123, 213, .25), 0 12px 26px -12px rgba(170, 90, 255, .8);
+}
+
+/* 등급 필터 칩 */
+.chip.rarity-chip.legendary { border-color: rgba(255, 215, 106, .5); color: #ffe6a8; background: rgba(255, 200, 80, .1); }
+.chip.rarity-chip.legendary:hover { background: rgba(255, 200, 80, .2); color: #fff5d0; }
+.chip.rarity-chip.legendary.on {
+  background: linear-gradient(135deg, var(--leg-1), var(--leg-2) 50%, var(--leg-3));
+  color: #3a2400; border-color: transparent; box-shadow: 0 0 14px rgba(255, 205, 90, .65);
+}
+.chip.rarity-chip.mythical { border-color: rgba(185, 140, 255, .5); color: #e3d4ff; background: rgba(185, 140, 255, .12); }
+.chip.rarity-chip.mythical:hover { background: rgba(185, 140, 255, .22); color: #f6eeff; }
+.chip.rarity-chip.mythical.on {
+  background: linear-gradient(135deg, #cdb0ff, var(--my-2) 55%, var(--my-3));
+  color: #1b0d33; border-color: transparent; box-shadow: 0 0 14px rgba(185, 140, 255, .7);
+}
+.chip.rarity-chip.normal.on { background: #dfe7fb; color: #0a0d18; }
+
+/* 프리뷰 카드 */
+.pt-mon.rarity-legendary {
+  border-color: rgba(255, 215, 106, .6);
+  background: linear-gradient(120deg, rgba(255, 215, 106, .14), rgba(255, 255, 255, .03));
+  box-shadow: 0 0 16px -6px rgba(255, 190, 60, .8);
+}
+.pt-mon.rarity-legendary img { filter: drop-shadow(0 0 8px rgba(255, 205, 90, .6)); }
+.pt-mon.rarity-mythical {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(120deg, rgba(28, 18, 48, .9), rgba(14, 16, 34, .9)) padding-box,
+    linear-gradient(125deg, var(--my-1), var(--my-2) 48%, var(--my-3)) border-box;
+  box-shadow: 0 0 16px -6px rgba(170, 90, 255, .8);
+}
+.pt-mon.rarity-mythical img { filter: drop-shadow(0 0 8px rgba(190, 140, 255, .75)); }
+
+/* 전투 HUD · 로스터 */
+.th-row.rarity-legendary {
+  border-color: rgba(255, 215, 106, .48);
+  background: linear-gradient(90deg, rgba(255, 200, 80, .16), rgba(6, 10, 20, .62));
+  box-shadow: inset 0 0 10px rgba(255, 200, 80, .14);
+}
+.th-row.rarity-mythical {
+  border-color: rgba(185, 140, 255, .52);
+  background: linear-gradient(90deg, rgba(185, 140, 255, .18), rgba(6, 10, 20, .62));
+  box-shadow: inset 0 0 10px rgba(185, 140, 255, .16);
+}
+.th-badge { font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 4px; flex: none; line-height: 1.2; }
+.th-badge.legendary { color: #3a2400; background: linear-gradient(135deg, var(--leg-1), var(--leg-3)); }
+.th-badge.mythical { color: #1b0d33; background: linear-gradient(135deg, #cdb0ff, var(--my-3)); }
+.roster-mon.rarity-legendary { background: linear-gradient(90deg, rgba(255, 200, 80, .16), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px rgba(255, 215, 106, .35); }
+.roster-mon.rarity-mythical { background: linear-gradient(90deg, rgba(185, 140, 255, .18), rgba(255, 255, 255, .04)); box-shadow: inset 0 0 0 1px rgba(185, 140, 255, .4); }
+.rm-badge {
+  display: inline-block; font-style: normal; font-size: 8px; font-weight: 900; line-height: 1.2;
+  padding: 1px 3px; border-radius: 4px; margin-right: 3px; vertical-align: 1px;
+}
+.rm-badge.legendary { color: #3a2400; background: linear-gradient(135deg, var(--leg-1), var(--leg-3)); }
+.rm-badge.mythical { color: #1b0d33; background: linear-gradient(135deg, #cdb0ff, var(--my-3)); }
+
+@media (max-width: 760px) {
+  .pick-card .pc-badge { font-size: 7.5px; padding: 1.5px 3.5px; top: 3px; right: 3px; }
+  .slot .s-name { flex-wrap: wrap; row-gap: 3px; }
+  .rarity-badge.sm { margin-right: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.filled.rarity-legendary::before,
+  .slot.filled.rarity-mythical::before { animation: none; opacity: .45; }
+}

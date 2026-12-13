@@ -1,6 +1,8 @@
 /* ============================================================================
    캐스터 · 해설 중계 — 실제 전투 이벤트에 반응하는 한국어 멘트
    ========================================================================== */
+import { RARITY_LABEL } from './engine.js';
+
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export const CAST_TEAM = {
@@ -138,6 +140,28 @@ const T = {
   heal: {
     caster: [(c) => `${c.name}, 체력을 끌어올립니다!`],
     analyst: [(c) => `회복 타이밍이 좋습니다. 한 번 더 버티면 각이 나옵니다.`]
+  },
+  rarityIntro: {
+    caster: [
+      (c) => `아레나의 공기가 달라졌습니다! ${c.names.join(', ')} — 전설·환상의 포켓몬이 나섰습니다!`,
+      (c) => `오늘은 범상치 않은 매치입니다! ${c.names[0]}, 그 위엄이 그대로 느껴집니다!`,
+      (c) => `전설과 환상이 한 필드에 모였습니다! ${c.names.join(', ')}, 눈을 떼지 마십시오!`
+    ],
+    analyst: [
+      (c) => `전설·환상 포켓몬은 종족값 총합부터 다릅니다. 상대는 그 화력을 어떻게 분산시킬지가 관건입니다.`,
+      (c) => `${c.n}마리가 전설·환상 등급입니다. 한 방의 무게가 완전히 다릅니다. 집중 견제가 필요합니다.`,
+      (c) => `전설·환상은 기세를 타면 걷잡을 수 없습니다. 초반에 얼마나 묶어두느냐가 승부처입니다.`
+    ]
+  },
+  rareFaint: {
+    caster: [
+      (c) => `${c.rarityLabel}의 ${c.name}, 쓰러집니다! 믿기 어려운 광경입니다!`,
+      (c) => `해냈습니다! ${c.rarityLabel}의 ${c.name}가 아레나에 무릎을 꿇습니다!`
+    ],
+    analyst: [
+      (c) => `${c.name} 하나를 잡으려고 전원이 달라붙었습니다. 결국 그것이 정답이었습니다.`,
+      (c) => `${c.rarityLabel}이라 해도 체력은 공평합니다. 집중 화력 앞에서는 예외가 없습니다.`
+    ]
   }
 };
 
@@ -155,6 +179,8 @@ export class Commentator {
       ...this.ctx,
       name: ev.name, move: ev.moveName, att: ev.att, def: ev.def,
       team: ev.team, killer: ev.killer, n: ev.n || this.ctx.n,
+      names: ev.names || (ev.name ? [ev.name] : []),
+      rarityLabel: ev.rarity ? RARITY_LABEL[ev.rarity] : '',
       dmg: ev.dmg, kos: ev.kos, dodges: ev.dodges, dur: ev.dur, mvp: ev.mvp,
       stageName: this.ctx.stageName, mode: this.ctx.mode
     };
@@ -201,12 +227,21 @@ export class Commentator {
         break;
       }
       case 'faint': {
-        if (!this.firstBlood) {
+        if (ev.rarity) {
+          this.firstBlood = true;
+          this.line('rareFaint', 5, { name: ev.name, rarity: ev.rarity });
+        } else if (!this.firstBlood) {
           this.firstBlood = true;
           this.line('firstBlood', 5, { name: ev.name, killer: ev.killer, team: teamOf(ev.side) });
         } else {
           this.line('faint', 4, { name: ev.name, killer: ev.killer, team: teamOf(ev.side) });
         }
+        break;
+      }
+      case 'rarityIntro': {
+        const cfg = this._cfg(ev);
+        this.say('caster', pick(T.rarityIntro.caster)(cfg), 4.6);
+        this.say('analyst', pick(T.rarityIntro.analyst)(cfg), 4.4);
         break;
       }
       case 'teamfight':

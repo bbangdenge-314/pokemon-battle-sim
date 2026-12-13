@@ -3,7 +3,7 @@
    - 시뮬레이션(arena.js)을 60fps 루프로 돌리고 Canvas에 포켓몬·이펙트·말풍선을 그림
    - 상단 캐스터/해설 중계 바, 양 팀 전원 HP HUD, 결과 화면
    ========================================================================== */
-import { WEATHERS, TYPE_COLORS, monById, statsAt50, josa } from './engine.js';
+import { WEATHERS, TYPE_COLORS, monById, statsAt50, josa, RARITY_LABEL, rarityOf } from './engine.js';
 import { ArenaScene, project, ARENA_STAGES } from './arena-scenes.js';
 import { ArenaBattle, TUNE } from './arena.js';
 import { getArt, playCry, sfx } from './sprites.js';
@@ -13,7 +13,7 @@ import { speak } from './tts.js';
 import {
   drawProjectile, drawCast, drawHitState, drawZoneDecor, emitCastParticles, drawParticle,
   impactBurst, emitLeaves, emitWater, emitSpark, emitEmber, emitFrost, emitDust,
-  emitPoison, emitWisp, shapeOf, gimmickOf
+  emitPoison, emitWisp, shapeOf, gimmickOf, drawRarityAura
 } from './fx-arena.js';
 
 /* 기본 배속 — 1x의 실제 시뮬레이션 시간 배율(연출·중계를 따라가기 쉽게 0.65배) */
@@ -67,6 +67,7 @@ export class BattleUI {
     this._last = 0;
     this._clusterT = 0;
     this._alivePre = { A: 0, B: 0 };
+    this.auraOn = true;   // 전설·환상 오라 (성능 A/B 측정용 토글)
 
     this.el = {
       wrap: $('#stageWrap'), scene: $('#sceneCanvas'), arena: $('#arenaCanvas'),
@@ -158,10 +159,11 @@ export class BattleUI {
     box.innerHTML = '';
     team.forEach((id) => {
       const mon = monById(id);
+      const r = rarityOf(mon);
       const row = document.createElement('div');
-      row.className = 'roster-mon';
+      row.className = 'roster-mon' + (r ? ` rarity-${r}` : '');
       row.dataset.id = id;
-      row.innerHTML = `<img loading="lazy" alt=""><div class="rm-body"><span class="rm-name">${mon.n}</span><span class="rm-hpbar"><i style="width:100%"></i></span></div><span class="rm-hp">100%</span>`;
+      row.innerHTML = `<img loading="lazy" alt=""><div class="rm-body"><span class="rm-name">${r ? `<em class="rm-badge ${r}">${RARITY_LABEL[r]}</em>` : ''}${mon.n}</span><span class="rm-hpbar"><i style="width:100%"></i></span></div><span class="rm-hp">100%</span>`;
       getArt(id).then((a) => { if (a.src) row.querySelector('img').src = a.src; });
       box.appendChild(row);
     });
@@ -172,10 +174,11 @@ export class BattleUI {
     box.innerHTML = '';
     team.forEach((id) => {
       const mon = monById(id);
+      const r = rarityOf(mon);
       const row = document.createElement('div');
-      row.className = 'th-row';
+      row.className = 'th-row' + (r ? ` rarity-${r}` : '');
       row.dataset.id = id;
-      row.innerHTML = `<span class="th-name">${mon.n}</span><span class="th-track"><i style="width:100%"></i></span><span class="th-status"></span>`;
+      row.innerHTML = `${r ? `<span class="th-badge ${r}">${RARITY_LABEL[r]}</span>` : ''}<span class="th-name">${mon.n}</span><span class="th-track"><i style="width:100%"></i></span><span class="th-status"></span>`;
       box.appendChild(row);
     });
   }
@@ -192,6 +195,15 @@ export class BattleUI {
       mode: `${teamA.length} 대 ${teamA.length}`
     });
     this.comm.on({ t: 'start' });
+    // 전설 · 환상 포켓몬이 있으면 개전 인사 뒤에 한 줄 더
+    const rare = this.battle.all.filter((f) => f.rarity);
+    if (rare.length) {
+      this.comm.on({
+        t: 'rarityIntro',
+        name: rare[0].name, kind: rare[0].rarity, n: rare.length,
+        names: rare.slice(0, 3).map((f) => `${RARITY_LABEL[f.rarity]} ${f.name}`)
+      });
+    }
     this._banner(`${teamA.length} : ${teamB.length} 난투 개시!`, 'start');
     this._alivePre = { A: this.battle.aliveA.length, B: this.battle.aliveB.length };
     this._last = performance.now();
@@ -324,7 +336,7 @@ export class BattleUI {
         this._text(ev.x, ev.y, 'DOWN!', '#ffd166', 20);
         this._puff(ev.x, ev.y, '#ffd166', 16);
         this._sfx('faint', .2, 1);
-        this.comm.on(ev);
+        this.comm.on({ ...ev, rarity: f ? f.rarity : null });
         break;
       }
       case 'heal':
@@ -596,6 +608,14 @@ export class BattleUI {
     const cx = p.x + lunge + shake + zap;
     const cy = p.y + bob;
 
+    // 전설 · 환상 전용 오라 (발밑 후광·회전 링)
+    if (f.rarity && this.auraOn) {
+      drawRarityAura(ctx, {
+        x: cx, y: cy, h, t, rarity: f.rarity,
+        alpha: alive ? 1 : .3 * (1 - deadT), layer: 'aura', seed: f.phase
+      });
+    }
+
     // 시전 오라
     if (f.cast && f.castGlow) {
       const g = ctx.createRadialGradient(cx, cy - h * .3, 0, cx, cy - h * .3, h * .5);
@@ -636,6 +656,14 @@ export class BattleUI {
     // 타입별 피격 상태 연출 (감전 아크 · 불티 · 서리 결정 · 물방울 ...)
     if (alive) drawHitState(ctx, f, this.cam(), cx, cy, dh, 0, t);
 
+    // 전설 · 환상 전용 입자·별빛 (몸 앞)
+    if (f.rarity && this.auraOn) {
+      drawRarityAura(ctx, {
+        x: cx, y: cy, h, t, rarity: f.rarity,
+        alpha: alive ? 1 : .3 * (1 - deadT), layer: 'spark', seed: f.phase
+      });
+    }
+
     // 상태이상 표시 (머리 위 작은 아이콘)
     if (alive && f.status) {
       const icons = { brn: '🔥', par: '⚡', psn: '☠', slp: '💤', frz: '❄' };
@@ -664,13 +692,20 @@ export class BattleUI {
       const bx = p.x - bw / 2;
       const by = p.y - h * .86 - fs - 12;
       const pct = clamp(f.hp / f.maxHp, 0, 1);
-      // 이름
+      // 이름 (+ 전설·환상 배지)
       if (!this.small) {
         ctx.font = `800 ${fs}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = f.side === 'A' ? '#bcd6ff' : '#ffc2c8';
+        ctx.textAlign = 'left';
         ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 4;
-        ctx.fillText(f.name, p.x, by - 3);
+        const rar = f.rarity;
+        const nameW = ctx.measureText(f.name).width;
+        const bw2 = rar ? fs * 2.35 : 0;
+        const total = nameW + (rar ? bw2 + 4 : 0);
+        const startX = p.x - total / 2;
+        ctx.fillStyle = f.side === 'A' ? '#bcd6ff' : '#ffc2c8';
+        // HP 바(by)와 겹치지 않도록 이름·배지를 4px 위로
+        ctx.fillText(f.name, startX + (rar ? bw2 + 4 : 0), by - 7);
+        if (rar) this._rarityBadge(ctx, startX, by - 7 - fs * .36, fs, rar);
         ctx.shadowBlur = 0;
       }
       // HP
@@ -695,6 +730,32 @@ export class BattleUI {
     }
   }
 
+  _rarityBadge(ctx, x, cy, fs, rarity) {
+    const leg = rarity === 'legendary';
+    const w = fs * 2.35, hh = fs * .9;
+    const y = cy - hh / 2;
+    const g = ctx.createLinearGradient(x, y, x + w, y + hh);
+    if (leg) {
+      g.addColorStop(0, 'rgba(255,215,106,.96)');
+      g.addColorStop(.5, 'rgba(255,240,189,.98)');
+      g.addColorStop(1, 'rgba(240,165,58,.96)');
+    } else {
+      g.addColorStop(0, 'rgba(185,140,255,.95)');
+      g.addColorStop(.5, 'rgba(255,123,213,.95)');
+      g.addColorStop(1, 'rgba(95,232,255,.95)');
+    }
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = g;
+    roundRect(ctx, x, y, w, hh, hh * .42); ctx.fill();
+    ctx.fillStyle = leg ? '#3a2400' : '#1b0d33';
+    ctx.font = `900 ${Math.max(7, fs * .72)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(RARITY_LABEL[rarity], x + w / 2, y + hh / 2 + .5);
+    ctx.restore();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
   _drawBubbles(ctx, W, H, tick) {
     const list = [];
     const dtt = tick === undefined ? 1 / 60 : tick;
@@ -716,7 +777,7 @@ export class BattleUI {
       it.bw = tw + padX * 2 + fs * .55;
       it.bh = fs * 1.85;
       it.bx = clamp(it.p.x - it.bw / 2, 4, W - it.bw - 4);
-      it.by = it.p.y - it.h * .86 - 34 - it.bh;
+      it.by = it.p.y - it.h * .86 - 46 - it.bh;
       it.lift = 0;
     }
     // 겹침 해소
@@ -1048,6 +1109,11 @@ export class BattleUI {
       speed: this.speed,
       simScale: +(this.speed * SPEED_BASE).toFixed(3),
       hitFx: b ? b.all.filter((f) => f.hitFx).map((f) => f.hitFx.type) : [],
+      rarity: b ? b.all.map((f) => ({ n: f.name, r: f.rarity })) : null,
+      rarityHud: {
+        badges: document.querySelectorAll('#teamHudA .th-badge, #teamHudB .th-badge').length,
+        roster: document.querySelectorAll('#rosterA .rm-badge, #rosterB .rm-badge').length
+      },
       banner: this.el.banner.textContent,
       result: b && b.result ? { winner: b.result.winner, dur: +b.result.duration.toFixed(2), mvp: b.result.mvp.name } : null,
       W: this.cvW, H: this.cvH, unit: Math.round(this.unit),

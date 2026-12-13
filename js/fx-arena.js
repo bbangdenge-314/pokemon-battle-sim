@@ -1634,3 +1634,140 @@ export function drawParticle(ctx, p, a, t) {
     }
       }
 }
+
+/* ============================================================================
+   전설 · 환상 전용 오라 (아레나 · 60fps)
+   - 전설: 황금빛 발밑 후광 + 회전하는 금빛 링 + 떠오르는 금빛 불티
+   - 환상: 보라·핑크·시안 오로라 고리 + 신비 글로우 + 반짝이는 별빛
+   - 입자 배열 없이 시간(t) 기반 결정적 계산 → 프레임당 드로우 수가 고정된다
+   layer: 'aura' = 몸 뒤(글로우·후광) / 'spark' = 몸 앞(입자·별빛)
+   ========================================================================== */
+const RARITY_COL = {
+  legendary: { main: '#ffd76a', soft: '#fff0bd', deep: '#f0a53a' },
+  mythical: { main: '#b98cff', soft: '#ffd0f2', deep: '#5fe8ff' }
+};
+
+function star4(ctx, cx, cy, r, spin = 0, thin = .34) {
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = spin + (i / 4) * TAU;
+    const b = a + TAU / 8;
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    ctx.lineTo(cx + Math.cos(b) * r * thin, cy + Math.sin(b) * r * thin);
+  }
+  ctx.closePath();
+}
+
+export function drawRarityAura(ctx, o) {
+  const { x, y, h, t, rarity, alpha = 1, layer = 'aura', seed = 0 } = o;
+  if (!rarity || alpha <= .02 || h <= 0) return;
+  const leg = rarity === 'legendary';
+  const C = RARITY_COL[rarity] || RARITY_COL.legendary;
+  const bodyY = y - h * .44;
+  const pulse = .78 + Math.sin(t * 2.1 + seed) * .22;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+
+  // 모바일처럼 캐릭터가 작을 때는 큰 그라디언트 대신 저비용 플랫 글로우를 쓴다
+  const cheap = h < 74;
+  if (layer === 'aura') {
+    // 1) 몸 뒤 은은한 글로우
+    const gr = h * (leg ? .55 : .60);
+    if (cheap) {
+      ctx.fillStyle = hexA(C.main, (leg ? .13 : .12) * pulse);
+      ctx.beginPath(); ctx.ellipse(x, bodyY, gr * .7, gr, 0, 0, TAU); ctx.fill();
+    } else {
+      const g = ctx.createRadialGradient(x, bodyY, h * .04, x, bodyY, gr);
+      if (leg) {
+        g.addColorStop(0, hexA(C.soft, .22 * pulse));
+        g.addColorStop(.45, hexA(C.main, .12 * pulse));
+        g.addColorStop(1, hexA(C.deep, 0));
+      } else {
+        const hue = (t * 26 + seed * 40) % 360;
+        g.addColorStop(0, `hsla(${(hue + 300) % 360}, 100%, 82%, ${.17 * pulse})`);
+        g.addColorStop(.45, `hsla(${(hue + 190) % 360}, 100%, 74%, ${.11 * pulse})`);
+        g.addColorStop(1, 'hsla(190, 100%, 70%, 0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(x, bodyY, gr * .72, gr, 0, 0, TAU); ctx.fill();
+    }
+
+    // 2) 발밑 후광
+    const fg = ctx.createRadialGradient(x, y, 0, x, y, h * .42);
+    fg.addColorStop(0, hexA(C.soft, (leg ? .5 : .36) * pulse));
+    fg.addColorStop(.55, hexA(C.main, (leg ? .22 : .18) * pulse));
+    fg.addColorStop(1, hexA(C.main, 0));
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.ellipse(x, y, h * .42, h * .13, 0, 0, TAU); ctx.fill();
+
+    // 3) 회전하는 링 (전설: 금빛 실선 / 환상: 오로라 점선 3겹)
+    if (leg) {
+      ctx.strokeStyle = hexA(C.main, .68 * pulse);
+      ctx.lineWidth = Math.max(1.2, h * .012);
+      ctx.setLineDash([h * .07, h * .055]);
+      ctx.lineDashOffset = -t * h * .09;
+      ctx.beginPath(); ctx.ellipse(x, y, h * .30, h * .093, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = hexA(C.soft, .38 * pulse);
+      ctx.lineWidth = Math.max(.9, h * .008);
+      ctx.beginPath(); ctx.ellipse(x, y, h * .38, h * .118, 0, 0, TAU); ctx.stroke();
+    } else {
+      const cols = [C.main, '#ff7bd5', C.deep];
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = hexA(cols[i], (.5 - i * .1) * pulse);
+        ctx.lineWidth = Math.max(1, h * .011);
+        ctx.setLineDash([h * .035, h * .04]);
+        ctx.lineDashOffset = t * h * (.07 + i * .03) * (i % 2 ? -1 : 1);
+        ctx.beginPath();
+        ctx.ellipse(x, y - i * h * .012, h * (.28 + i * .055), h * (.088 + i * .017), 0, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    return;
+  }
+
+  /* ---- layer === 'spark' : 몸 앞 입자 ---- */
+  const n = leg ? 7 : 8;
+  for (let i = 0; i < n; i++) {
+    const ph = ((t * (leg ? .42 : .34) + i / n + seed * .13) % 1);
+    const sway = Math.sin(i * 2.17 + t * 1.15 + seed) * h * .30;
+    const px = x + sway * (leg ? 1 : 1.15);
+    const py = y - ph * h * 1.02;
+    const a = Math.sin(ph * Math.PI) * (leg ? .85 : .95);
+    if (a <= .02) continue;
+    if (leg) {
+      ctx.fillStyle = hexA(i % 3 === 0 ? C.soft : C.main, a * .9);
+      ctx.beginPath(); ctx.arc(px, py, h * .012 + h * .006 * Math.sin(t * 4 + i), 0, TAU); ctx.fill();
+    } else {
+      const hue = (i * 47 + t * 90) % 360;
+      ctx.fillStyle = `hsla(${hue}, 100%, 82%, ${a * .85})`;
+      star4(ctx, px, py, h * (.017 + .007 * Math.sin(t * 3.3 + i)), t * .8 + i);
+      ctx.fill();
+    }
+  }
+  // 전설: 머리 위 왕관 같은 별 + 환상: 궤도 별 2개
+  if (leg) {
+    const sy = bodyY - h * .52 + Math.sin(t * 1.6 + seed) * h * .012;
+    ctx.fillStyle = hexA(C.soft, .9);
+    star4(ctx, x, sy, h * .034, t * .5 + seed);
+    ctx.fill();
+    ctx.fillStyle = hexA(C.main, .55);
+    ctx.beginPath(); ctx.arc(x, sy, h * .048, 0, TAU); ctx.fill();
+  } else {
+    for (let k = 0; k < 2; k++) {
+      const ang = t * (1.1 + k * .4) + k * Math.PI + seed;
+      const rx = h * .40, ry = h * .16;
+      const sx = x + Math.cos(ang) * rx;
+      const sy = bodyY + Math.sin(ang) * ry - h * .06;
+      const tw = .55 + .45 * Math.sin(t * 5 + k * 2);
+      ctx.fillStyle = `hsla(${(k ? 320 : 185)}, 100%, 85%, ${.85 * tw})`;
+      star4(ctx, sx, sy, h * .028, -t * 1.2 + k);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}

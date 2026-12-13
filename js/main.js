@@ -3,7 +3,8 @@
    ========================================================================== */
 import { DATA, } from './data.js';
 import {
-  TYPE_COLORS, WEATHERS, STAGE_META, statsAt50, typeEff, moveById, monById, josa
+  TYPE_COLORS, WEATHERS, STAGE_META, statsAt50, typeEff, moveById, monById, josa,
+  rarityOf, RARITY_LABEL
 } from './engine.js';
 import { Scene, STAGE_LIST } from './scenes.js';
 import { ArenaScene } from './arena-scenes.js';
@@ -203,15 +204,17 @@ function renderTeams() {
     box.innerHTML = '';
     state.teams[side].forEach((id, i) => {
       const mon = id ? monById(id) : null;
+      const rar = mon ? rarityOf(mon) : null;
       const btn = document.createElement('button');
-      btn.className = 'slot ' + (mon ? 'filled' : 'empty');
+      btn.className = 'slot ' + (mon ? 'filled' : 'empty') + (rar ? ` rarity-${rar}` : '');
       btn.dataset.side = side;
       btn.dataset.idx = i;
+      if (rar) btn.dataset.rarity = rar;
       if (mon) {
         btn.innerHTML = `
           <div class="s-img"><img alt="${mon.n}"></div>
           <div class="s-info">
-            <div class="s-name">${mon.n}<span class="s-no">#${String(mon.id).padStart(4, '0')}</span></div>
+            <div class="s-name">${rar ? `<span class="rarity-badge ${rar}">${rar === 'legendary' ? '★' : '✦'} ${RARITY_LABEL[rar]}</span>` : ''}${mon.n}<span class="s-no">#${String(mon.id).padStart(4, '0')}</span></div>
             <div class="s-types">${mon.t.map((t) => `<span class="type-chip" style="background:${TYPE_COLORS[t]}">${t}</span>`).join('')}</div>
             <div class="s-bst">종족값 합 ${bst(mon)} · ${mon.gen}세대</div>
           </div>
@@ -286,6 +289,7 @@ function initPickActions() {
 const picker = {
   gen: 0,
   type: '',
+  rarity: '',
   q: '',
   open: false,
   els: {}
@@ -293,7 +297,8 @@ const picker = {
 function initPicker() {
   picker.els = {
     modal: $('#picker'), grid: $('#pickerGrid'), search: $('#pickerSearch'),
-    gen: $('#genChips'), type: $('#typeChips'), title: $('#pickerTitle'), count: $('#pickerCount')
+    gen: $('#genChips'), type: $('#typeChips'), rarity: $('#rarityChips'),
+    title: $('#pickerTitle'), count: $('#pickerCount')
   };
   const g = picker.els.gen;
   g.innerHTML = '';
@@ -329,6 +334,33 @@ function initPicker() {
     });
     tc.appendChild(c);
   });
+  /* 등급(전설·환상) 필터 */
+  const rc = picker.els.rarity;
+  if (rc) {
+    rc.innerHTML = '';
+    const rAll = document.createElement('button');
+    rAll.className = 'chip on'; rAll.textContent = '전체 등급';
+    rAll.dataset.tts = '전체 등급';
+    rAll.addEventListener('click', () => { picker.rarity = ''; [...rc.children].forEach((c) => c.classList.toggle('on', c === rAll)); renderPickerGrid(); });
+    rc.appendChild(rAll);
+    [
+      ['legendary', '★ 전설', '전설 포켓몬만 보기'],
+      ['mythical', '✦ 환상', '환상 포켓몬만 보기'],
+      ['normal', '일반', '일반 포켓몬만 보기']
+    ].forEach(([key, label, tts]) => {
+      const c = document.createElement('button');
+      c.className = `chip rarity-chip ${key}`;
+      c.textContent = label;
+      c.dataset.tts = tts;
+      c.dataset.rarity = key;
+      c.addEventListener('click', () => {
+        picker.rarity = picker.rarity === key ? '' : key;
+        [...rc.children].forEach((x) => x.classList.toggle('on', picker.rarity ? x === c : x === rAll));
+        renderPickerGrid();
+      });
+      rc.appendChild(c);
+    });
+  }
   picker.els.search.addEventListener('input', (e) => { picker.q = e.target.value.trim().toLowerCase(); renderPickerGrid(); });
   $('#pickerClose').addEventListener('click', closePicker);
   picker.els.modal.addEventListener('click', (e) => { if (e.target === picker.els.modal) closePicker(); });
@@ -361,7 +393,10 @@ function closePicker() {
 }
 function placePick(id) {
   const picked = monById(id);
-  if (picked) speak(picked.n);
+  if (picked) {
+    const r = rarityOf(picked);
+    speak(r ? `${RARITY_LABEL[r]}, ${picked.n}` : picked.n);
+  }
   state.teams[state.pick.side][state.pick.idx] = id;
   renderTeams();
   const used = new Set([...state.teams.A, ...state.teams.B].filter(Boolean));
@@ -391,6 +426,10 @@ function renderPickerGrid() {
   const list = DEX.filter((d) => {
     if (picker.gen && d.gen !== picker.gen) return false;
     if (picker.type && !d.t.includes(picker.type)) return false;
+    const r = rarityOf(d);
+    if (picker.rarity === 'legendary' && r !== 'legendary') return false;
+    if (picker.rarity === 'mythical' && r !== 'mythical') return false;
+    if (picker.rarity === 'normal' && r) return false;
     if (q) {
       if (String(d.id) === q) return true;
       if (d.n.toLowerCase().includes(q)) return true;
@@ -400,13 +439,17 @@ function renderPickerGrid() {
     return true;
   });
   picker.els.count.textContent = `${list.length.toLocaleString()}마리`;
-  const html = list.map((d) => `
-    <button class="pick-card${used.has(d.id) && !(state.teams[state.pick.side][state.pick.idx] === d.id) ? ' inteam' : ''}" data-id="${d.id}">
+  const html = list.map((d) => {
+    const r = rarityOf(d);
+    return `
+    <button class="pick-card${r ? ` rarity-${r}` : ''}${used.has(d.id) && !(state.teams[state.pick.side][state.pick.idx] === d.id) ? ' inteam' : ''}" data-id="${d.id}" data-rarity="${r || 'normal'}">
+      ${r ? `<span class="pc-badge ${r}">${r === 'legendary' ? '★' : '✦'} ${RARITY_LABEL[r]}</span>` : ''}
       <span class="pc-no">#${String(d.id).padStart(4, '0')}</span>
       <img loading="lazy" alt="${d.n}">
       <span class="pc-name">${d.n}</span>
       <span class="pc-types">${d.t.map((t) => `<span class="type-chip" style="background:${TYPE_COLORS[t]}">${t}</span>`).join('')}</span>
-    </button>`).join('');
+    </button>`;
+  }).join('');
   grid.innerHTML = html;
   // 이미지 lazy 로딩
   const io = new IntersectionObserver((entries) => {
@@ -443,7 +486,10 @@ function renderPreview() {
   const teamHtml = (side, arr) => `
     <div class="pt-side">
       <h4>${side === 'A' ? '내 팀' : '상대 팀'}</h4>
-      <div class="pt-list">${arr.map((m) => `<div class="pt-mon"><img data-art="${m.id}" alt=""><div><b>${m.n}</b><div style="display:flex;gap:3px;margin-top:3px;flex-wrap:wrap">${m.t.map((t) => `<span class="type-chip" style="background:${TYPE_COLORS[t]}">${t}</span>`).join('')}</div></div></div>`).join('')}</div>
+      <div class="pt-list">${arr.map((m) => {
+        const r = rarityOf(m);
+        return `<div class="pt-mon${r ? ` rarity-${r}` : ''}"><img data-art="${m.id}" alt=""><div><b>${r ? `<span class="rarity-badge sm ${r}">${r === 'legendary' ? '★' : '✦'} ${RARITY_LABEL[r]}</span>` : ''}${m.n}</b><div style="display:flex;gap:3px;margin-top:3px;flex-wrap:wrap">${m.t.map((t) => `<span class="type-chip" style="background:${TYPE_COLORS[t]}">${t}</span>`).join('')}</div></div></div>`;
+      }).join('')}</div>
     </div>`;
   $('#previewTeams').innerHTML = teamHtml('A', sumA) + '<div class="pt-mid">VS</div>' + teamHtml('B', sumB);
   $$('#previewTeams img[data-art]').forEach(async (img) => {
