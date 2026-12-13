@@ -1269,7 +1269,7 @@ export class BattleUI {
         move: this.cut && this.cut.active && this.cut.ev ? this.cut.ev.specialName : '',
         t: this.cut ? +this.cut.t.toFixed(2) : 0, dur: this.cut ? this.cut.dur : 0
       },
-      specialCount: this.specialCount || 0, spGate: b ? +b.spGate.toFixed(2) : 0, spTotal: b ? b.spTotal : 0,
+      specialCount: this.specialCount || 0, spGate: b ? +b.spGate.toFixed(2) : 0, spTotal: b ? b.spTotal : 0, spHits: b ? b.spHits : 0,
       rarityHud: {
         badges: document.querySelectorAll('#teamHudA .th-badge, #teamHudB .th-badge').length,
         roster: document.querySelectorAll('#rosterA .rm-badge, #rosterB .rm-badge').length

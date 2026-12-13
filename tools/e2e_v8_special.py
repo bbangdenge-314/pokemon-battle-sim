@@ -278,10 +278,10 @@ def run(pg, label, out):
         after = pg.evaluate("""() => {
           const i = window.PBS.battle().info();
           const log = [...document.querySelectorAll('#battleLog .log-line')].map(n => n.textContent);
-          return { time: i.time, specials: i.specialCount, hits: i.hits,
+          return { time: i.time, specials: i.specialCount, hits: i.hits, spHits: i.spHits,
                    specialLine: log.some(t => t.includes('강타했다')), fx: i.fx, gpu: i.cutin };
         }""")
-        check('특수 기술 데미지/로그 적용', after['hits'] > 0 and (after['specialLine'] or after['specials'] > 0), json.dumps(after, ensure_ascii=False))
+        check('특수 기술 데미지/로그 적용', after['spHits'] > 0 and after['hits'] > 0, json.dumps(after, ensure_ascii=False))
 
         # 특수 기술 연출(ultra) 캡처 시도
         for _ in range(30):

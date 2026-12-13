@@ -100,6 +100,7 @@ export class ArenaBattle {
     this._spGap = teamA.length === 1 ? 4.5 : teamA.length === 2 ? 5 : 5.5;
     this.spGate = 1.6;
     this.spTotal = 0;
+    this.spHits = 0;
     let s = (seed >>> 0) || 1;
     this.rng = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 
@@ -523,6 +524,7 @@ export class ArenaBattle {
       const eff = typeEff(sp.type, o.types);
       if (eff === 0 && !isMain) continue;
       this._strike(f, o, mv, ef, { mul: isMain ? sp.mul : sp.mul * .55, special: true, pierce: true });
+      this.spHits++;
     }
     if (sp.fx && sp.fx.drain) this._heal(f, Math.ceil(f.maxHp * .12), '흡수');
     const ro = josa(sp.name, '으로/로').slice(sp.name.length);
