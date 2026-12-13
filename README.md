@@ -17,6 +17,7 @@
   * 이상해꽃 → 솔라빔 · 잎날가르기 · 오물폭탄 · 수면가루
   * 뮤츠 → 사이코브레이크 · 섀도볼 · 파동탄 · HP회복
 * 검색(한국어/영어/도감번호) · 세대 필터 · 타입 필터 · 랜덤 팀 채우기
+  * v6: 선택 모달을 열어도 검색창에 **자동 포커스가 잡히지 않습니다** — 모바일에서 가상 키보드가 바로 올라와 목록을 가리던 문제 해결. 검색은 검색창을 직접 탭했을 때만 동작합니다
 * 공식 아트워크 스프라이트 + PokeAPI 울음소리(ogg), 실패 시 픽셀 스프라이트 → 도형 폴백
 
 ### 2. 5단계 진행
@@ -138,6 +139,7 @@ js/main.js            # 화면 흐름 · 팀 선택 · 프리뷰
 tools/verify_arena.py # Playwright 실브라우저 검증 (PC·모바일 스크린샷)
 tools/verify_v4.py    # v4 검증: 배속 6단계 · 중계 크기 · 기믹 스크린샷 · 콘솔 에러
 tools/e2e_v5_tts.py   # v5 검증: speechSynthesis 후킹으로 읽어주기 문장 · 토글 · 모바일 레이아웃
+tools/e2e_v6_focus.py # v6 검증: 선택 모달 자동 포커스 없음(activeElement) · 검색/필터 · 회귀 흐름
 tools/gimmick_gallery.html # 기믹 단독 확인용 갤러리 (window.snap('water', .35))
 tools/perf_probe.py   # 렌더 성능 측정 (fps · 시뮬레이션 진행량)
 tools/smoke_arena.py  # 빠른 전투 스모크 테스트
@@ -147,6 +149,7 @@ tools/smoke_arena.py  # 빠른 전투 스모크 테스트
 
 ```bash
 python3 tools/e2e_v5_tts.py     # PC 1440×900 · 모바일 390×844 — 읽어주기 문장/토글/레이아웃 (31항목 × 2뷰포트)
+python3 tools/e2e_v6_focus.py   # PC · 모바일(has_touch) — 선택 모달 자동 포커스 없음/검색/필터/배틀 (21항목 × 2뷰포트)
 python3 tools/verify_v4.py      # PC 1440×900 · 모바일 390×844 — 배속/중계/기믹/콘솔 에러
 python3 tools/verify_arena.py   # PC 1440×900 · 모바일 390×844, 1v1/2v2/3v3
 ```

@@ -347,7 +347,11 @@ function openPicker(side, idx) {
   picker.els.modal.setAttribute('aria-hidden', 'false');
   picker.els.title.textContent = `${side === 'A' ? '내 팀' : '상대 팀'} ${idx + 1}번째 포켓몬`;
   renderPickerGrid();
-  setTimeout(() => picker.els.search.focus(), 80);
+  // 검색창 자동 포커스 없음: 모바일에서 키보드가 바로 올라와 목록을 가리는 문제 방지
+  // (사용자가 검색창을 직접 탭했을 때만 포커스·입력)
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && typeof ae.blur === 'function') ae.blur();
+  if (picker.els.grid) picker.els.grid.scrollTop = 0;
   sfx('click');
 }
 function closePicker() {
