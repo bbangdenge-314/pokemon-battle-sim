@@ -198,10 +198,13 @@ export class BattleUI {
     // 전설 · 환상 포켓몬이 있으면 개전 인사 뒤에 한 줄 더
     const rare = this.battle.all.filter((f) => f.rarity);
     if (rare.length) {
+      const legNames = rare.filter((f) => f.rarity === 'legendary').map((f) => f.name);
+      const myNames = rare.filter((f) => f.rarity === 'mythical').map((f) => f.name);
+      const names = [];
+      if (legNames.length) names.push(`${RARITY_LABEL.legendary} ${legNames.join('·')}`);
+      if (myNames.length) names.push(`${RARITY_LABEL.mythical} ${myNames.join('·')}`);
       this.comm.on({
-        t: 'rarityIntro',
-        name: rare[0].name, kind: rare[0].rarity, n: rare.length,
-        names: rare.slice(0, 3).map((f) => `${RARITY_LABEL[f.rarity]} ${f.name}`)
+        t: 'rarityIntro', name: rare[0].name, kind: rare[0].rarity, n: rare.length, names
       });
     }
     this._banner(`${teamA.length} : ${teamB.length} 난투 개시!`, 'start');
